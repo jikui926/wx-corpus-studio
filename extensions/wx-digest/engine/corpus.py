@@ -146,7 +146,18 @@ def from_db(path, group, start_day, end_day=None, include_direct=False):
         where = '' if include_direct else 'where ' + GROUP_FILTER
         rows = conn.execute("select distinct chat_raw from wx_messages %s" % where).fetchall()
         names = [r[0] for r in rows]
-        slug = _resolve_group(names, labels, group)
+        try:
+            slug = _resolve_group(names, labels, group)
+        except ValueError:
+            if not include_direct:
+                all_names = [r[0] for r in conn.execute(
+                    "select distinct chat_raw from wx_messages").fetchall()]
+                try:
+                    _resolve_group(all_names, labels, group)
+                except ValueError:
+                    raise
+                raise ValueError('该会话是私聊，需要加 --include-direct 才会包含')
+            raise
 
         start_dt = datetime.combine(start, datetime.min.time(), BEIJING)
         end_dt = datetime.combine(end + timedelta(days=1), datetime.min.time(), BEIJING)
@@ -272,7 +283,18 @@ def from_json(path, group, start_day, end_day=None, include_direct=False):
         groups = json_groups(path, include_direct=include_direct)
         names = [g['group'] for g in groups]
         labels = {g['group']: g['label'] for g in groups}
-        slug = _resolve_group(names, labels, group)
+        try:
+            slug = _resolve_group(names, labels, group)
+        except ValueError:
+            if not include_direct:
+                all_groups = json_groups(path, include_direct=True)
+                try:
+                    _resolve_group([g['group'] for g in all_groups],
+                                   {g['group']: g['label'] for g in all_groups}, group)
+                except ValueError:
+                    raise
+                raise ValueError('该会话是私聊，需要加 --include-direct 才会包含')
+            raise
         ctype = next(g['chat_type'] for g in groups if g['group'] == slug)
         messages = []
         for idx, rec in enumerate(rows):

@@ -115,8 +115,9 @@ class CorpusTests(unittest.TestCase):
         ev = corpus.from_db(self.db, '示例交流群A', '2026-12-19')
         self.assertEqual(ev['group'], 'demo_group_alpha')
         self.assertEqual(ev['group_label'], '示例交流群A')
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValueError) as ctx:
             corpus.from_db(self.db, 'dm_example', '2026-12-19')
+        self.assertIn('--include-direct', str(ctx.exception))
         ev2 = corpus.from_db(self.db, 'dm_example', '2026-12-19', include_direct=True)
         self.assertEqual(ev2['chat_type'], 'private')
         self.assertEqual(len(ev2['messages']), 1)
@@ -150,8 +151,9 @@ class CorpusTests(unittest.TestCase):
         ev = corpus.from_json(path, '示例群A', '2026-12-19')
         self.assertEqual(len(ev['messages']), 4)
         self.assertTrue(all(m['id'].startswith('ck:') for m in ev['messages']))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValueError) as ctx:
             corpus.from_json(path, 'wx_c', '2026-12-19')
+        self.assertIn('--include-direct', str(ctx.exception))
         ev2 = corpus.from_json(path, 'wx_c', '2026-12-19', include_direct=True)
         self.assertEqual(len(ev2['messages']), 1)
 

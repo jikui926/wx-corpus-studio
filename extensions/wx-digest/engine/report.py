@@ -30,7 +30,7 @@ def render_markdown(report, evidence_by_group, max_raw=20, max_cited=12):
         lines.append('> （总览为跨群编辑归纳，不构成事实断言）')
         lines.append('')
     totals = report.get('totals', {})
-    lines.append('共 %d 个群有消息，%d 条消息。生成方式：%s。' % (
+    lines.append('共 %d 个会话有消息，%d 条消息。生成方式：%s。' % (
         totals.get('groups', len(report['groups'])),
         totals.get('messages', sum(g['count'] for g in report['groups'])),
         MODE_TEXT.get(report.get('mode'), report.get('mode', ''))))
