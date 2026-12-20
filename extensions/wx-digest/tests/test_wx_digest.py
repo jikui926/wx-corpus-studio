@@ -318,6 +318,7 @@ class PosterTests(unittest.TestCase):
         self.assertIn(s2['quote'], '我也看了，第三部分最实用')
         self.assertEqual(s2['quote_by'], '乙 ｜ 09:12:00 ｜ db:12')
         self.assertEqual(review['meta']['verified'], poster._MODE_VERIFIED['llm'])
+        self.assertEqual(review['meta']['title'], '示例群<br>2026-12-19 群聊日报')
         self.assertEqual(review['insights'], [])
         self.assertEqual(review['followups'], [])
 
@@ -376,6 +377,8 @@ class PosterTests(unittest.TestCase):
         self.assertFalse(res['reviewed'])
         self.assertEqual(len(calls), 1)
         self.assertNotIn('--review', calls[0])
+        self.assertIn('--messages', calls[0])
+        self.assertEqual(calls[0][calls[0].index('--group') + 1], '示例群')
 
 
 class ReportAndCliTests(unittest.TestCase):

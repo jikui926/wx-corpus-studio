@@ -174,6 +174,8 @@ def build_review(base_daily, group_result, evidence, source):
     review['followups'] = []
     meta = review.setdefault('meta', {})
     meta['verified'] = _MODE_VERIFIED.get(mode, _MODE_VERIFIED['extractive'])
+    label = evidence.get('group_label') or evidence['group']
+    meta['title'] = '%s<br>%s 群聊日报' % (label, evidence.get('date') or '')
     return review
 
 
@@ -230,10 +232,21 @@ def render_poster(evidence, group_result, day, source_kind, source_path, out_dir
                                  '--theme', str(theme or 'auto'), '--out', str(out_dir)],
                                 cwd=engine, timeout=timeout)
     else:
-        rc, out, err = _run([sys.executable, str(daily_py), 'generate', flag, str(source_path),
-                             '--group', group, '--date', day,
-                             '--theme', str(theme or 'auto'), '--out', str(out_dir)],
-                            cwd=engine, timeout=timeout)
+        # Drafts skip --review (group-digest marks any review run as "归纳稿"). Feed a temp
+        # standard-JSON with the display label as group so its own draft carries the label
+        # instead of the raw slug.
+        label = evidence.get('group_label') or group
+        payload = {'messages': [
+            dict(id=poster_id(m, source), group=label, sender=m.get('sender') or '未知',
+                 time=m['time'], text=m['text'], sender_id=m.get('sender_id'))
+            for m in evidence.get('messages', [])]}
+        with tempfile.TemporaryDirectory(prefix='wx_digest_poster_') as tmp:
+            tmp_json = Path(tmp) / 'messages.json'
+            tmp_json.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
+            rc, out, err = _run([sys.executable, str(daily_py), 'generate', '--messages', str(tmp_json),
+                                 '--group', label, '--date', day,
+                                 '--theme', str(theme or 'auto'), '--out', str(out_dir)],
+                                cwd=engine, timeout=timeout)
     if rc != 0:
         raise ValueError('海报生成失败（group-digest 退出码 %s）：%s' % (rc, _tail(err or out)))
 
