@@ -358,6 +358,9 @@ class PosterTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertIn('prepare', calls[0])
         self.assertIn('--review', calls[1])
+        self.assertEqual(calls[1][calls[1].index('--compiled-by') + 1], poster.DEFAULT_COMPILED_BY)
+        self.assertIn('--motto', calls[1])
+        self.assertEqual(res['signoff']['source'], '示例群（wxbase.db，2026-12-19）')
 
     def test_render_poster_extractive_skips_review(self):
         ev = self._evidence()
@@ -379,6 +382,25 @@ class PosterTests(unittest.TestCase):
         self.assertNotIn('--review', calls[0])
         self.assertIn('--messages', calls[0])
         self.assertEqual(calls[0][calls[0].index('--group') + 1], '示例群')
+        self.assertIn('--compiled-by', calls[0])
+        self.assertIn('--source-label', calls[0])
+
+    def test_make_signoff_defaults_deterministic_and_overrides(self):
+        ev = self._evidence()
+        s1 = poster.make_signoff(ev, '2026-12-19')
+        s2 = poster.make_signoff(ev, '2026-12-19')
+        self.assertEqual(s1, s2)
+        self.assertEqual(s1['compiled_by'], poster.DEFAULT_COMPILED_BY)
+        self.assertEqual(s1['source'], '示例群（wxbase.db，2026-12-19）')
+        self.assertIn(s1['motto'], [m for m, _ in poster.MOTTOS])
+        self.assertTrue(s1['motto_by'])
+        custom = poster.make_signoff(ev, '2026-12-19', compiled_by='时光AI2050', motto='自定义鼓励语',
+                                     motto_by='出自测试', source_label='来源X')
+        self.assertEqual(custom, dict(compiled_by='时光AI2050', source='来源X',
+                                      motto='自定义鼓励语', motto_by='出自测试'))
+        no_motto = poster.make_signoff(ev, '2026-12-19', motto='')
+        self.assertNotIn('motto', no_motto)
+        self.assertNotIn('motto_by', no_motto)
 
 
 class ReportAndCliTests(unittest.TestCase):
@@ -575,6 +597,40 @@ class ReportAndCliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('海报失败', err)
         self.assertEqual(len(list(Path(self.out).glob('*.md'))), 1)
+
+    def test_poster_signoff_options_and_env_forwarded(self):
+        seen = []
+
+        def fake_render(ev, g, **kw):
+            seen.append(kw['signoff'])
+            png = Path(kw['out_dir']) / 'p.png'
+            png.parent.mkdir(parents=True, exist_ok=True)
+            png.write_bytes(b'x')
+            return dict(png=png, out_dir=Path(kw['out_dir']), reviewed=False)
+
+        with mock.patch.object(cli.poster_mod, 'render_poster', side_effect=fake_render):
+            code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--no-ai', '--out', self.out,
+                                        '--poster', '--compiled-by', '时光AI2050',
+                                        '--motto', '每天进步一点点', '--motto-by', '自勉'])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen[0]['compiled_by'], '时光AI2050')
+        self.assertEqual(seen[0]['motto'], '每天进步一点点')
+        self.assertEqual(seen[0]['motto_by'], '自勉')
+        self.assertEqual(seen[0]['source'], '示例交流群A（wxbase.db，2026-12-19）')
+        seen.clear()
+        with mock.patch.object(cli.poster_mod, 'render_poster', side_effect=fake_render):
+            code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--no-ai', '--out', self.out,
+                                        '--poster', '--motto', ''], env={'WX_DIGEST_COMPILED_BY': '环境变量整理人'})
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen[0]['compiled_by'], '环境变量整理人')
+        self.assertNotIn('motto', seen[0])
+
+    def test_themes_command(self):
+        code, out, err = self._run(['themes'])
+        self.assertEqual(code, 0, err)
+        for name in ('深海领航', '碧海启航', '紫霞烟岚', '禅意暖陶'):
+            self.assertIn(name, out)
+        self.assertIn('--theme', out)
 
 
 if __name__ == '__main__':

@@ -36,6 +36,10 @@ def main(argv=None):
         p.add_argument('--review',help='AI/人工整理的完整日报 JSON，需通过来源与统计校验')
         p.add_argument('--theme',default='01')
         p.add_argument('--kind')
+        p.add_argument('--compiled-by',help='海报页尾：整理人署名（可选）')
+        p.add_argument('--source-label',help='海报页尾：数据来源说明（可选）')
+        p.add_argument('--motto',help='海报页尾：勉励语/名言（可选）')
+        p.add_argument('--motto-by',help='海报页尾：名言出处（可选）')
     args=ap.parse_args(argv)
     try:
         if args.command=='list-groups':
@@ -55,6 +59,9 @@ def main(argv=None):
         else:
             data=digest.extractive(ev)
             digest.validate_review(data,ev)
+        signoff={k:v for k,v in (('compiled_by',args.compiled_by),('source',args.source_label),
+                                 ('motto',args.motto),('motto_by',args.motto_by)) if v}
+        if signoff:data['signoff']=signoff
         write_json(out/'evidence.json',ev)
         write_json(out/'sources.json',ev['messages'])
         write_json(out/'daily.json',data)

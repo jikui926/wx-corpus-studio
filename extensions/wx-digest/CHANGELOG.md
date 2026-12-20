@@ -1,5 +1,14 @@
 # 变更记录
 
+## 0.3.0（2026-12-20）
+
+第三批：海报页尾署名 + 四主题入口。
+
+- 海报页尾新增署名区：整理人（`--compiled-by` / 环境变量 `WX_DIGEST_COMPILED_BY`）、数据来源（默认 `<群显示名>（<数据源>，<日期>）`，可用 `--source-label` 覆盖）、勉励语/名言（`--motto` / `--motto-by`，不传按日期+群从内置 8 句名句里稳定选一句，`--motto ""` 关闭）。
+- 新增 `themes` 子命令，列出 group-digest 的 4 套主题（01 深海领航 / 02 碧海启航 / 03 紫霞烟岚 / 04 禅意暖陶）。
+- group-digest 本地改动（manifest 2.1.0）：`render_full.py` 页尾 `.signoff` 区块、`validation.py` 校验 `signoff`、`daily.py` 新增 `--compiled-by/--source-label/--motto/--motto-by`。
+- 测试从 37 个增加到 40 个（group-digest 从 20 个增加到 22 个）。
+
 ## 0.2.0（2026-12-20）
 
 第二批合并：海报桥接、稳定来源 ID、CI 补齐。

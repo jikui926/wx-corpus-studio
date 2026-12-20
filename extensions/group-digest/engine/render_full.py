@@ -87,6 +87,17 @@ EXTRA_CSS = '''
 .hb.top i { background:var(--accent); opacity:1; }
 .hx { display:flex; gap:2px; margin-top:5px; }
 .hx span { flex:1; font-size:7px; color:var(--faint); text-align:center; }
+
+.signoff {
+  margin:22px 0 0; padding:15px 16px 14px;
+  background:var(--card); border:1px solid var(--border);
+  border-radius:10px; text-align:center;
+}
+.signoff .so-motto { font-size:13px; line-height:1.8; font-weight:700; color:var(--title); }
+.signoff .so-by { display:inline-block; margin-left:6px; font-size:10px; font-weight:400; color:var(--muted); }
+.signoff .so-meta { margin-top:8px; font-size:10.5px; line-height:1.7; color:var(--muted); }
+.signoff .so-sep { margin:0 6px; color:var(--faint); }
+.signoff + footer { margin-top:10px; }
 '''
 
 
@@ -143,6 +154,28 @@ def _insights_html(insights):
       <div class="is" data-probe="is">依据 {i.get("evidence", 0)} 条 ｜ 来源 {_esc(", ".join(i.get("source_ids", [])))}</div>
     </div>''')
     return "".join(out)
+
+
+def _signoff_html(signoff):
+    """Optional page-bottom block: motto + compiled_by + data source (all plain text)."""
+    if not isinstance(signoff, dict):
+        return ""
+    motto = str(signoff.get("motto", "")).strip()
+    motto_by = str(signoff.get("motto_by", "")).strip()
+    compiled_by = str(signoff.get("compiled_by", "")).strip()
+    source = str(signoff.get("source", "")).strip()
+    parts = []
+    if motto:
+        by = ('<span class="so-by" data-probe="so-by">—— %s</span>' % _esc(motto_by)) if motto_by else ""
+        parts.append('<div class="so-motto" data-probe="so-motto">「%s」%s</div>' % (_esc(motto), by))
+    bits = []
+    if compiled_by:
+        bits.append('<span data-probe="so-compiled">整理：%s</span>' % _esc(compiled_by))
+    if source:
+        bits.append('<span data-probe="so-source">数据来源：%s</span>' % _esc(source))
+    if bits:
+        parts.append('<div class="so-meta" data-probe="so-meta">%s</div>' % '<span class="so-sep">｜</span>'.join(bits))
+    return ('<div class="signoff">%s</div>' % "".join(parts)) if parts else ""
 
 
 def _links_html(links):
@@ -212,6 +245,7 @@ def render_full(theme, data, show_probe_script=False, title_note=None):
     links = data.get("links", [])
     act = data.get("activity") or {}
     footer = data.get("footer", [])
+    signoff_html = _signoff_html(data.get("signoff"))
 
     follow_html = "".join(f'''
     <div class="follow"><span class="box"></span><div>
@@ -316,6 +350,7 @@ def render_full(theme, data, show_probe_script=False, title_note=None):
       {_activity_html(act)}
     </section>
 
+    {signoff_html}
     {footer_html}
   </div>
 </div>

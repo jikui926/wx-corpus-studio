@@ -42,6 +42,10 @@ def validate_data(data):
     for link in data.get('links',[]):
         if link.get('url') and not str(link['url']).startswith(('https://','http://')):
             raise ValueError('URL 仅支持 http/https')
+    so=data.get('signoff')
+    if so is not None:
+        if not isinstance(so,dict) or any(not isinstance(k,str) or not isinstance(v,str) for k,v in so.items()):
+            raise ValueError('signoff 必须为字符串键值对象')
     return data
 
 

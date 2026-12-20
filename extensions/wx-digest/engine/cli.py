@@ -4,6 +4,7 @@ Commands:
   wx-digest list-groups [--db PATH | --messages PATH] [--include-direct]
   wx-digest today | yesterday | date YYYY-MM-DD | week [--start --end]
   wx-digest info
+  wx-digest themes
 
 Every digest command accepts:
   --db PATH | --messages PATH   data source (default: <repo>/wxlocal/wxbase.db)
@@ -18,12 +19,19 @@ Every digest command accepts:
                                 group through extensions/group-digest (subprocess)
   --poster-dir PATH             poster root (default: <report dir>/posters/)
   --theme NAME                  poster theme: auto (default), 01-04 or Chinese names
+  --compiled-by NAME            poster page-bottom: compiler credit (or WX_DIGEST_COMPILED_BY)
+  --source-label TEXT           poster page-bottom: data source line (default: group + source + date)
+  --motto TEXT                  poster page-bottom: encouraging quote (default: built-in pool by date+group;
+                                pass "" to disable)
+  --motto-by TEXT               poster page-bottom: quote attribution
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
+import subprocess
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -160,12 +168,18 @@ def _render_posters(args, rep, evidences, start, end, out_path):
         raise ValueError('chatlog-keeper JSON 不支持 --poster，请改用 --db 或标准消息 JSON')
     poster_root = Path(args.poster_dir) if getattr(args, 'poster_dir', None) else out_path.parent / 'posters'
     theme = getattr(args, 'theme', None) or 'auto'
+    compiled_by = getattr(args, 'compiled_by', None) or os.environ.get('WX_DIGEST_COMPILED_BY') or None
     failures = []
     for g, ev in zip(rep['groups'], evidences):
         gdir = poster_root / poster_mod.safe_dirname(g['group'])
         try:
+            signoff = poster_mod.make_signoff(
+                ev, start.isoformat(), compiled_by=compiled_by,
+                motto=getattr(args, 'motto', None), motto_by=getattr(args, 'motto_by', None),
+                source_label=getattr(args, 'source_label', None))
             res = poster_mod.render_poster(ev, g, day=start.isoformat(), source_kind=src_kind,
-                                           source_path=src_path, out_dir=gdir, theme=theme)
+                                           source_path=src_path, out_dir=gdir, theme=theme,
+                                           signoff=signoff)
         except Exception as e:  # one failed poster must not hide the others, but must fail loudly
             failures.append('%s：%s' % (g['label'], e))
             print('❌ 海报失败 %s：%s' % (g['label'], e), file=sys.stderr)
@@ -184,6 +198,25 @@ def cmd_list_groups(args):
     kind, path = _source_kind(args)
     groups = _available_groups(kind, path, bool(args.include_direct))
     print(json.dumps(groups, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_themes(args):
+    """List the 4 poster themes provided by extensions/group-digest."""
+    engine = poster_mod.engine_dir()
+    if not (engine / 'themes.py').is_file():
+        raise ValueError('未找到 group-digest 扩展（%s）；请确认仓库完整' % engine)
+    code = 'import sys; sys.path.insert(0, %r); import themes; themes.list_themes()' % str(engine)
+    env = dict(os.environ)
+    env['PYTHONUTF8'] = '1'
+    env['PYTHONIOENCODING'] = 'utf-8'
+    proc = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True,
+                          encoding='utf-8', errors='replace', env=env)
+    if proc.returncode != 0:
+        raise ValueError('读取海报主题失败：%s' % (proc.stderr or proc.stdout).strip()[:300])
+    print(proc.stdout.rstrip())
+    print('')
+    print('用法：--poster --theme 01|02|03|04 或中文名；默认 auto（按内容类型匹配，未命中回落 02 碧海启航）')
     return 0
 
 
@@ -219,6 +252,10 @@ def _add_run_args(p):
                    help='同时用 extensions/group-digest 生成单群海报长图（仅单日日报，需本机浏览器与中文字体）')
     p.add_argument('--poster-dir', help='海报输出根目录（默认与报告同级的 posters/）')
     p.add_argument('--theme', default='auto', help='海报主题：auto（默认）/ 01-04 / 中文名')
+    p.add_argument('--compiled-by', help='海报页尾：整理人署名（默认取 WX_DIGEST_COMPILED_BY，否则 wx-digest 自动整理）')
+    p.add_argument('--source-label', help='海报页尾：数据来源说明（默认 <群显示名>（<数据源>，<日期>））')
+    p.add_argument('--motto', help='海报页尾：勉励语/名言（默认按日期和群从内置名句里选；传空字符串关闭）')
+    p.add_argument('--motto-by', help='海报页尾：名言出处（配合 --motto 使用）')
 
 
 def build_parser():
@@ -265,6 +302,9 @@ def build_parser():
     src.add_argument('--db')
     src.add_argument('--messages')
     p.set_defaults(func=cmd_info)
+
+    p = sub.add_parser('themes', help='列出海报可用的 4 套主题')
+    p.set_defaults(func=cmd_themes)
     return ap
 
 

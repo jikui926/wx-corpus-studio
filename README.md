@@ -247,7 +247,7 @@ python extensions\wx-digest\engine\cli.py date 2026-12-19 --db wxlocal\wxbase.db
 python extensions\wx-digest\engine\cli.py date 2026-12-19 --db wxlocal\wxbase.db --poster   # 日报 + 单群海报长图
 ```
 
-模型配置（可选）：`WX_DIGEST_API_KEY` / `WX_DIGEST_API_BASE` / `WX_DIGEST_MODEL`。加 `--poster` 时由 `extensions/group-digest` 负责校验与出图（需要 numpy、Pillow、本机浏览器与中文字体）。详见 [extensions/wx-digest/README.md](extensions/wx-digest/README.md) 与 [SKILL.md](extensions/wx-digest/SKILL.md)。
+模型配置（可选）：`WX_DIGEST_API_KEY` / `WX_DIGEST_API_BASE` / `WX_DIGEST_MODEL`。加 `--poster` 时由 `extensions/group-digest` 负责校验与出图（需要 numpy、Pillow、本机浏览器与中文字体），支持 4 套主题（`--theme 01..04`，`wx-digest themes` 可查看），海报页尾可加整理人、数据来源与勉励语（`--compiled-by` / `--motto` / `--motto-by`）。详见 [extensions/wx-digest/README.md](extensions/wx-digest/README.md) 与 [SKILL.md](extensions/wx-digest/SKILL.md)。
 
 ## 隐私与安全（七原则）
 

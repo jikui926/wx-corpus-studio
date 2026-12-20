@@ -56,6 +56,16 @@ python engine/daily.py generate --db "C:/your-private-directory/wxbase.db" --gro
 
 参见 `data/messages_sample.json`。必须包含 `id/group/sender/time/text`；可提供 `sender_id` 区分同名身份。ISO 时间支持带偏移，未带偏移视为北京时间。消息 ID 不能对应不同内容；相同重复记录会去重。模板数据和所有样例均为重新编写的虚构场景，使用 example.org 演示域名，不含原群聊替换姓名后的内容。
 
+## 页尾署名（可选）
+
+正式长图最底部可加一块署名区：一句勉励语/名言（可带出处）、整理人、数据来源。数据里写 `signoff` 对象，或在 `daily.py` 的 `prepare` / `generate` 上传参：
+
+```powershell
+python engine/daily.py generate --db "C:/your-private-directory/wxbase.db" --group "完整群名" --date 2026-01-01 --theme 01 --out "C:/your-private-directory/daily/2026-01-01" --compiled-by "整理人" --source-label "群名（wxbase.db，2026-01-01）" --motto "道虽迩，不行不至；事虽小，不为不成。" --motto-by "荀子《修身》"
+```
+
+`signoff` 字段：`compiled_by`（整理人）、`source`（数据来源）、`motto`（勉励语）、`motto_by`（出处），全部为可选字符串，渲染时统一转义；`--review` 模式与摘录草稿模式都生效。不传则页尾保持原来的两行说明。
+
 ## 输出与验收
 
 - `evidence.json`：所选群与日期的消息、可用范围和数据口径。

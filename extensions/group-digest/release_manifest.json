@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "sample": "independently fictional",
   "files": [
     {
@@ -8,7 +8,7 @@
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "e0b46c030a19e274f8aa30e8fbed2f5681fb828baf837fb22b63b8ae65d18d2e"
+      "sha256": "d1e241861fa76a8ad671744fc63e43efa5f19ebecb159972633e17f2959e5bbb"
     },
     {
       "path": "LICENSE",
@@ -16,7 +16,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "b747fcd1a12bb7f4860bc4df98fd7337bf1264a5a42b772d5f1302fe6e7d3a7d"
+      "sha256": "19b7390fa420472a82e7cc150281cdb35e56ea28702ad0812e341807700cba7c"
     },
     {
       "path": "SKILL.md",
@@ -60,7 +60,7 @@
     },
     {
       "path": "engine/daily.py",
-      "sha256": "1b24e0f0f6c2ff2f888b96ca4d1d9539bb82bf1c143f3d49ffa8aecfc62430bc"
+      "sha256": "f8ffeb8f56fd85d7f468e2324821300561f9e07ae9a6f5fe1c159f4feec9a97e"
     },
     {
       "path": "engine/digest.py",
@@ -88,7 +88,7 @@
     },
     {
       "path": "engine/render_full.py",
-      "sha256": "d80bafa0bef21213a0dee62c798617200457d48a43eec8e04736128b0c1f2b2b"
+      "sha256": "4d103b582bf197747e10b45f87915ca385cc77dfa7bd08ca1cf0ab3541ef2925"
     },
     {
       "path": "engine/sample_data.py",
@@ -104,7 +104,7 @@
     },
     {
       "path": "engine/validation.py",
-      "sha256": "d8d42a920e68706721cd0d889891dc04cd4bee413b020b2c4d3a0c1584dfb5aa"
+      "sha256": "458e5445b353791b859384b716a70d88b3626c42529d60942d06321b29db4e73"
     },
     {
       "path": "engine/verify.py",
@@ -116,7 +116,7 @@
     },
     {
       "path": "tests/test_cli.py",
-      "sha256": "dc44dd78ccd82194c3cf8a88e3085f04df7e9cc663d4be27cffc75d05554c4c3"
+      "sha256": "429f7ec53e3319284480389a8c740a8a8f15ec569778bbd6e146673bef09b72a"
     },
     {
       "path": "tests/test_corpus.py",

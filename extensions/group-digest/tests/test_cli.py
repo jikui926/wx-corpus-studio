@@ -13,6 +13,7 @@ import validation
 import themes
 import corpus
 import digest
+import render_full
 
 
 class CliTests(unittest.TestCase):
@@ -51,6 +52,40 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td,patch('shot.probe',side_effect=RuntimeError('浏览器不可用')):
             self.assertEqual(build_full.main(['--output-dir',td],data=d),2)
             self.assertFalse(list(Path(td).glob('*.png')))
+
+    def test_signoff_block_renders_and_escapes(self):
+        d=json.loads((ENGINE.parent/'data/daily_sample.json').read_text(encoding='utf-8'))
+        d['signoff']=dict(compiled_by='整理人甲',source='示例来源群（wxbase.db，2026-01-01）',
+                          motto='道虽迩，不行不至；事虽小，不为不成。',motto_by='荀子《修身》')
+        validation.validate_data(d)
+        html=render_full.render_full(themes.get_theme('01'),d)
+        for s in ('道虽迩，不行不至；事虽小，不为不成。','—— 荀子《修身》',
+                  '整理：整理人甲','数据来源：示例来源群（wxbase.db，2026-01-01）','class="signoff"'):
+            self.assertIn(s,html)
+        d['signoff']=dict(motto='<b>不该原样出现</b>')
+        html=render_full.render_full(themes.get_theme('01'),d)
+        self.assertNotIn('<b>不该原样出现</b>',html)
+        self.assertIn('&lt;b&gt;不该原样出现&lt;/b&gt;',html)
+        d['signoff']=dict(motto='只有名言')
+        html=render_full.render_full(themes.get_theme('01'),d)
+        self.assertIn('只有名言',html)
+        self.assertNotIn('整理：',html)
+        self.assertNotIn('数据来源：',html)
+        with self.assertRaises(ValueError):
+            validation.validate_data(dict(d,signoff=['bad']))
+        with self.assertRaises(ValueError):
+            validation.validate_data(dict(d,signoff=dict(motto=123)))
+
+    def test_daily_cli_signoff_flags_written_to_daily_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            r=subprocess.run([sys.executable,str(ENGINE/'daily.py'),'prepare','--messages',
+                str(ENGINE.parent/'data/messages_sample.json'),'--group','星图读书实验室','--date','2026-01-01',
+                '--out',td,'--compiled-by','整理人乙','--source-label','来源乙',
+                '--motto','名言乙','--motto-by','出处乙'],capture_output=True)
+            self.assertEqual(r.returncode,0,r.stderr)
+            daily=json.loads((Path(td)/'daily.json').read_text(encoding='utf-8'))
+            self.assertEqual(daily['signoff'],dict(compiled_by='整理人乙',source='来源乙',
+                                                   motto='名言乙',motto_by='出处乙'))
 
 
 if __name__=='__main__':unittest.main()

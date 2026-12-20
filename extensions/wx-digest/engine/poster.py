@@ -22,6 +22,7 @@ Boundaries
 from __future__ import annotations
 
 import copy
+import hashlib
 import html
 import json
 import os
@@ -34,6 +35,19 @@ from pathlib import Path
 MAX_TITLE_CHARS = 26
 MAX_QUOTE_CHARS = 60
 MAX_POINTS = 5
+DEFAULT_COMPILED_BY = 'wx-digest 自动整理'
+
+# Well-known quotes with solid attributions; used only when --motto is not given.
+MOTTOS = [
+    ('道虽迩，不行不至；事虽小，不为不成。', '荀子《修身》'),
+    ('不积跬步，无以至千里；不积小流，无以成江海。', '荀子《劝学》'),
+    ('纸上得来终觉浅，绝知此事要躬行。', '陆游《冬夜读书示子聿》'),
+    ('博观而约取，厚积而薄发。', '苏轼《稼说送张琥》'),
+    ('合抱之木，生于毫末；九层之台，起于累土。', '《道德经》'),
+    ('长风破浪会有时，直挂云帆济沧海。', '李白《行路难》'),
+    ('知之者不如好之者，好之者不如乐之者。', '《论语·雍也》'),
+    ('路漫漫其修远兮，吾将上下而求索。', '屈原《离骚》'),
+]
 
 _MODE_VERIFIED = {
     'llm': 'AI 归纳 · 来源校验通过 · 外部事实待核',
@@ -53,6 +67,43 @@ def engine_dir():
 def safe_dirname(name):
     s = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', str(name)).strip(' .')
     return s or 'group'
+
+
+def pick_motto(day, group):
+    """Deterministic per (day, group) so re-running the same day yields the same poster."""
+    digest = hashlib.sha256(('%s|%s' % (day, group)).encode('utf-8')).hexdigest()
+    return MOTTOS[int(digest, 16) % len(MOTTOS)]
+
+
+def make_signoff(evidence, day, compiled_by=None, motto=None, motto_by=None, source_label=None):
+    """Build the poster's page-bottom block: compiler, data source and an encouraging quote.
+
+    ``motto=None`` picks a built-in quote by date+group; ``motto=''`` disables the quote.
+    """
+    label = evidence.get('group_label') or evidence['group']
+    src_name = {'wxbase.db': 'wxbase.db', 'messages.json': '消息 JSON',
+                'chatlog-keeper': 'chatlog-keeper JSON'}.get(evidence.get('source'), evidence.get('source') or '')
+    source = (source_label or '').strip() or '%s（%s，%s）' % (label, src_name, day)
+    if motto is None:
+        m, b = pick_motto(day, evidence['group'])
+    else:
+        m, b = str(motto).strip(), str(motto_by or '').strip()
+    signoff = {'compiled_by': (compiled_by or '').strip() or DEFAULT_COMPILED_BY, 'source': source}
+    if m:
+        signoff['motto'] = m
+        if b:
+            signoff['motto_by'] = b
+    return signoff
+
+
+def _signoff_args(signoff):
+    args = []
+    for key, flag in (('compiled_by', '--compiled-by'), ('source', '--source-label'),
+                      ('motto', '--motto'), ('motto_by', '--motto-by')):
+        value = (signoff or {}).get(key)
+        if value:
+            args += [flag, value]
+    return args
 
 
 def clean_text(text):
@@ -194,12 +245,13 @@ def _tail(text, limit=400):
 
 
 def render_poster(evidence, group_result, day, source_kind, source_path, out_dir,
-                  theme='auto', engine=None, timeout=600):
-    """Prepare -> convert -> generate. Returns dict(png=Path, out_dir=Path, reviewed=bool).
+                  theme='auto', engine=None, timeout=600, signoff=None):
+    """Prepare -> convert -> generate. Returns dict(png=Path, out_dir=Path, reviewed=bool, signoff=dict).
 
     ``source_kind`` is 'db' or 'messages'; ``source_path`` is the wxbase.db or JSON path.
     AI-summarized groups go through ``--review`` (validated against group-digest's rules);
     extractive drafts skip the review so group-digest labels them as drafts, not digests.
+    ``signoff`` adds the page-bottom block (compiler / data source / motto).
     """
     source = evidence.get('source')
     if source not in ('wxbase.db', 'messages.json'):
@@ -214,6 +266,9 @@ def render_poster(evidence, group_result, day, source_kind, source_path, out_dir
     flag = '--db' if source_kind == 'db' else '--messages'
     group = evidence['group']
     reviewed = group_result.get('mode') == 'llm'
+    if signoff is None:
+        signoff = make_signoff(evidence, day)
+    extra = _signoff_args(signoff)
 
     if reviewed:
         with tempfile.TemporaryDirectory(prefix='wx_digest_poster_') as tmp:
@@ -229,7 +284,7 @@ def render_poster(evidence, group_result, day, source_kind, source_path, out_dir
             review_path.write_text(json.dumps(review, ensure_ascii=False, indent=2), encoding='utf-8')
             rc, out, err = _run([sys.executable, str(daily_py), 'generate', flag, str(source_path),
                                  '--group', group, '--date', day, '--review', str(review_path),
-                                 '--theme', str(theme or 'auto'), '--out', str(out_dir)],
+                                 '--theme', str(theme or 'auto'), '--out', str(out_dir)] + extra,
                                 cwd=engine, timeout=timeout)
     else:
         # Drafts skip --review (group-digest marks any review run as "归纳稿"). Feed a temp
@@ -245,7 +300,7 @@ def render_poster(evidence, group_result, day, source_kind, source_path, out_dir
             tmp_json.write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
             rc, out, err = _run([sys.executable, str(daily_py), 'generate', '--messages', str(tmp_json),
                                  '--group', label, '--date', day,
-                                 '--theme', str(theme or 'auto'), '--out', str(out_dir)],
+                                 '--theme', str(theme or 'auto'), '--out', str(out_dir)] + extra,
                                 cwd=engine, timeout=timeout)
     if rc != 0:
         raise ValueError('海报生成失败（group-digest 退出码 %s）：%s' % (rc, _tail(err or out)))
@@ -257,4 +312,4 @@ def render_poster(evidence, group_result, day, source_kind, source_path, out_dir
         png = candidates[0] if candidates else None
     if png is None or not png.is_file():
         raise ValueError('海报生成失败：未找到输出的 PNG（%s）' % out_dir)
-    return dict(png=png, out_dir=out_dir, reviewed=reviewed, stdout=out)
+    return dict(png=png, out_dir=out_dir, reviewed=reviewed, signoff=signoff, stdout=out)
