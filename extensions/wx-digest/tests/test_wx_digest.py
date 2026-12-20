@@ -20,6 +20,7 @@ sys.path.insert(0, str(ENGINE))
 import cli  # noqa: E402
 import corpus  # noqa: E402
 import llm  # noqa: E402
+import poster  # noqa: E402
 import report  # noqa: E402
 import summarize  # noqa: E402
 
@@ -68,13 +69,13 @@ def fake_llm(prompt, max_tokens=800):
     if '跨群总览' in prompt:
         return '各群围绕内容创作与模板需求展开讨论，整体氛围偏交流分享。'
     if '合并成一份不重复的摘要' in prompt:
-        ids = list(dict.fromkeys(re.findall(r'(?:db|ck|js):[A-Za-z0-9]+', prompt)))
+        ids = list(dict.fromkeys(re.findall(r'(?:db|ck|js):[A-Za-z0-9:]+', prompt)))
         return json.dumps({
             'summary': '本时段群内主要交流了文章分享与模板需求。',
             'points': [{'text': '群友分享了文章并有人求模板', 'source_ids': ids[:2]}]},
             ensure_ascii=False)
-    ids = re.findall(r'\[((?:db|ck|js):[A-Za-z0-9]+)\]', prompt)
-    lines = {m.group(1): m.group(2).strip() for m in re.finditer(r'\[((?:db|ck|js):[A-Za-z0-9]+)\] [^\n]*?：(.+)', prompt)}
+    ids = re.findall(r'\[((?:db|ck|js):[A-Za-z0-9:]+)\]', prompt)
+    lines = {m.group(1): m.group(2).strip() for m in re.finditer(r'\[((?:db|ck|js):[A-Za-z0-9:]+)\] [^\n]*?：(.+)', prompt)}
     points = []
     for mid in ids[:2]:
         points.append({'text': '群内交流要点（%s）' % mid, 'source_ids': [mid]})
@@ -171,6 +172,30 @@ class CorpusTests(unittest.TestCase):
         self.assertNotIn('secret', corpus.redact_media_keys('https://example.org/a?sign=secret&x=1'))
         self.assertNotIn('SECRET', corpus.redact_media_keys('<aeskey>SECRET</aeskey>'))
 
+    def test_source_ids_prefer_sid_with_rowid_fallback(self):
+        db = os.path.join(self.tmp.name, 'sid.db')
+        con = sqlite3.connect(db)
+        con.executescript(SCHEMA)
+        base = datetime(2026, 12, 19, 9, 0, 0, tzinfo=BEIJING)
+        rows = [('9001', '第一条'), ('', '第二条没有 sid'), ('9002', '第三条'), ('9002', '第四条重复 sid')]
+        for i, (sid, text) in enumerate(rows):
+            dt = base + timedelta(minutes=i)
+            ts = int(dt.timestamp())
+            con.execute(
+                'insert into wx_messages(chat_raw,chat_type,sid,sq,sender_full,sender_wxid,is_me,text,ty,ts,ts_ms,ts_iso) '
+                'values(?,?,?,?,?,?,?,?,?,?,?,?)',
+                ('g1', 'group', sid, i, '甲', 'wx_a', 0, text, 'text', ts, ts * 1000, dt.isoformat()))
+        con.commit()
+        con.close()
+        ev = corpus.from_db(db, 'g1', '2026-12-19')
+        ids = [m['id'] for m in ev['messages']]
+        rowids = [m['rowid'] for m in ev['messages']]
+        self.assertEqual(len(set(ids)), 4)
+        self.assertEqual(ids[0], 'db:sid:9001')
+        self.assertEqual(ids[1], 'db:%d' % rowids[1])
+        self.assertEqual(ids[2], 'db:%d' % rowids[2])
+        self.assertEqual(ids[3], 'db:%d' % rowids[3])
+
 
 class SummarizeTests(unittest.TestCase):
     def _evidence(self, n=12, text_len=40):
@@ -239,6 +264,118 @@ class SummarizeTests(unittest.TestCase):
         out = summarize.summarize_group(ev, fake_llm)
         self.assertEqual(out['count'], 0)
         self.assertIn('没有可用的文字消息', out['summary'])
+
+
+class PosterTests(unittest.TestCase):
+    def _evidence(self):
+        messages = [
+            dict(id='db:sid:9001', rowid=11, group='g', group_label='示例群', sender='甲', sender_id='u1',
+                 known_sender=True, time='2026-12-19T09:10:00+08:00', text='今天分享了一篇文章 https://example.org/a'),
+            dict(id='db:12', rowid=12, group='g', group_label='示例群', sender='乙', sender_id='u2',
+                 known_sender=True, time='2026-12-19T09:12:00+08:00', text='我也看了，第三部分最实用'),
+        ]
+        return dict(schema_version=1, source='wxbase.db', group='g', group_label='示例群', chat_type='group',
+                    date='2026-12-19', start='2026-12-19', end='2026-12-19', timezone='Asia/Shanghai',
+                    messages=messages, coverage='x', available_range=None)
+
+    def _base(self):
+        return dict(
+            meta=dict(group='g', date='2026-12-19', title='示例群<br>2026-12-19 群聊日报', kicker='群聊日报',
+                      subtitle='可追溯的本地消息摘要', kind='群聊精华日报', verified='摘录草稿 · 待人工归纳核验',
+                      lead='', tags=['本地消息', '来源可查']),
+            stats=[dict(value='2', label='条消息')],
+            stories=[], insights=[], followups=[], links=[],
+            summary=dict(text='x', source_ids=['db:11']),
+            activity=dict(total=2, hours=[0] * 9 + [2] + [0] * 14,
+                          rank=[dict(name='甲', n=1)], unknown_sender_messages=0),
+            sources=[dict(id='db:11', group='g', sender='甲', sender_id='u1', time='2026-12-19T09:10:00+08:00',
+                          text='今天分享了一篇文章 https://example.org/a', known_sender=True),
+                     dict(id='db:12', group='g', sender='乙', sender_id='u2', time='2026-12-19T09:12:00+08:00',
+                          text='我也看了，第三部分最实用', known_sender=True)],
+            provenance=dict(mode='extractive', coverage='x', timezone='Asia/Shanghai', available_range=None),
+            footer=['a', 'b'])
+
+    def test_build_review_maps_ids_and_keeps_verbatim_quotes(self):
+        ev, base = self._evidence(), self._base()
+        result = dict(mode='llm', summary='本群交流了文章与模板。', points=[
+            dict(text='群友分享了文章', source_ids=['db:sid:9001'],
+                 quote='今天分享了一篇文章', quote_source_id='db:sid:9001'),
+            dict(text='有人觉得第三部分最实用', source_ids=['db:12'],
+                 quote='伪造的引语', quote_source_id='db:12'),
+        ])
+        review = poster.build_review(base, result, ev, 'wxbase.db')
+        self.assertEqual(review['stats'], base['stats'])
+        self.assertEqual(review['activity'], base['activity'])
+        self.assertEqual(review['sources'], base['sources'])
+        self.assertEqual(review['summary'], dict(text='本群交流了文章与模板。', source_ids=['db:11', 'db:12']))
+        self.assertEqual([s['source_ids'] for s in review['stories']], [['db:11'], ['db:12']])
+        s1, s2 = review['stories']
+        self.assertEqual(s1['quote'], '今天分享了一篇文章')
+        self.assertEqual(s1['quote_source_id'], 'db:11')
+        self.assertEqual(s1['quote_by'], '甲 ｜ 09:10:00 ｜ db:11')
+        self.assertEqual(s1['evidence'], 1)
+        self.assertNotEqual(s2['quote'], '伪造的引语')
+        self.assertIn(s2['quote'], '我也看了，第三部分最实用')
+        self.assertEqual(s2['quote_by'], '乙 ｜ 09:12:00 ｜ db:12')
+        self.assertEqual(review['meta']['verified'], poster._MODE_VERIFIED['llm'])
+        self.assertEqual(review['insights'], [])
+        self.assertEqual(review['followups'], [])
+
+    def test_poster_id_mapping_and_unsupported_sources(self):
+        self.assertEqual(poster.poster_id(dict(id='js:m1'), 'messages.json'), 'm1')
+        self.assertEqual(poster.poster_id(dict(id='db:sid:9', rowid=7), 'wxbase.db'), 'db:7')
+        with self.assertRaises(ValueError):
+            poster.poster_id(dict(id='db:sid:9'), 'wxbase.db')
+        with self.assertRaises(ValueError):
+            poster.poster_id(dict(id='ck:0'), 'chatlog-keeper')
+
+    def test_render_poster_llm_uses_prepare_then_review(self):
+        ev, base = self._evidence(), self._base()
+        result = dict(mode='llm', summary='本群交流了文章与模板。',
+                      points=[dict(text='群友分享了文章', source_ids=['db:sid:9001'])])
+        calls = []
+
+        def fake_run(args, cwd, timeout):
+            calls.append(args)
+            out = Path(args[args.index('--out') + 1])
+            if 'prepare' in args:
+                out.mkdir(parents=True, exist_ok=True)
+                (out / 'daily.json').write_text(json.dumps(base, ensure_ascii=False), encoding='utf-8')
+                return 0, '已准备 2 条消息', ''
+            review = json.loads(Path(args[args.index('--review') + 1]).read_text(encoding='utf-8'))
+            self.assertEqual(review['stories'][0]['source_ids'], ['db:11'])
+            out.mkdir(parents=True, exist_ok=True)
+            png = out / '示例群_2026-12-19_日报_01.png'
+            png.write_bytes(b'png')
+            return 0, '输出：%s (1280×2000)' % png, ''
+
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(poster, '_run', side_effect=fake_run):
+            res = poster.render_poster(ev, result, '2026-12-19', 'db', os.path.join(td, 'wxbase.db'),
+                                       os.path.join(td, 'posters', 'g'), theme='01')
+            self.assertTrue(res['png'].is_file())
+        self.assertTrue(res['reviewed'])
+        self.assertEqual(len(calls), 2)
+        self.assertIn('prepare', calls[0])
+        self.assertIn('--review', calls[1])
+
+    def test_render_poster_extractive_skips_review(self):
+        ev = self._evidence()
+        calls = []
+
+        def fake_run(args, cwd, timeout):
+            calls.append(args)
+            out = Path(args[args.index('--out') + 1])
+            out.mkdir(parents=True, exist_ok=True)
+            png = out / 'x.png'
+            png.write_bytes(b'png')
+            return 0, '输出：%s (1280×2000)' % png, ''
+
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(poster, '_run', side_effect=fake_run):
+            res = poster.render_poster(ev, dict(mode='extractive', summary='x', points=[]), '2026-12-19',
+                                       'db', os.path.join(td, 'wxbase.db'), os.path.join(td, 'posters', 'g'))
+        self.assertFalse(res['reviewed'])
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn('--review', calls[0])
 
 
 class ReportAndCliTests(unittest.TestCase):
@@ -363,6 +500,78 @@ class ReportAndCliTests(unittest.TestCase):
         md = report.render_markdown(rep, {'demo_group_alpha': ev})
         self.assertIn('引文：「', md)
         self.assertIn('生成提示', md) if any(g['warnings'] for g in rep['groups']) else None
+
+    def test_poster_cli_invokes_bridge_per_group(self):
+        calls = []
+
+        def fake_render(ev, g, **kw):
+            calls.append((g['group'], kw['source_kind'], kw['theme'], Path(kw['out_dir'])))
+            png = Path(kw['out_dir']) / 'p.png'
+            png.parent.mkdir(parents=True, exist_ok=True)
+            png.write_bytes(b'x')
+            return dict(png=png, out_dir=Path(kw['out_dir']), reviewed=False)
+
+        with mock.patch.object(cli.poster_mod, 'render_poster', side_effect=fake_render):
+            code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--no-ai',
+                                        '--out', self.out, '--poster'])
+        self.assertEqual(code, 0, err)
+        self.assertEqual([c[0] for c in calls], ['demo_group_alpha', 'demo_group_beta'])
+        self.assertEqual(calls[0][1], 'db')
+        self.assertEqual(calls[0][2], 'auto')
+        self.assertEqual(calls[0][3], Path(self.out) / 'posters' / 'demo_group_alpha')
+        self.assertIn('海报', out)
+
+    def test_poster_dir_option_and_theme(self):
+        pdir = os.path.join(self.tmp.name, 'my_posters')
+        seen = []
+
+        def fake_render(ev, g, **kw):
+            seen.append((kw['theme'], Path(kw['out_dir'])))
+            png = Path(kw['out_dir']) / 'p.png'
+            png.parent.mkdir(parents=True, exist_ok=True)
+            png.write_bytes(b'x')
+            return dict(png=png, out_dir=Path(kw['out_dir']), reviewed=True)
+
+        with mock.patch.object(cli.poster_mod, 'render_poster', side_effect=fake_render):
+            code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--no-ai', '--out', self.out,
+                                        '--poster', '--poster-dir', pdir, '--theme', '02'])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(seen[0][0], '02')
+        self.assertEqual(seen[0][1], Path(pdir) / 'demo_group_alpha')
+        self.assertIn('海报（AI 归纳）', out)
+
+    def test_poster_week_rejected(self):
+        code, out, err = self._run(['week', '--start', '2026-12-14', '--end', '2026-12-20', '--db', self.db,
+                                    '--no-ai', '--out', self.out, '--poster'])
+        self.assertEqual(code, 2)
+        self.assertIn('周报不支持 --poster', err)
+
+    def test_poster_chatlog_rejected(self):
+        rows = [dict(ts=int(datetime(2026, 12, 19, 9, i, tzinfo=BEIJING).timestamp()), sender='示例用户A',
+                     sender_wxid='wx_a', chat_room='示例群A', conversation_id='roomA@chatroom',
+                     content='消息%d 内容内容内容' % i, msg_type=1, is_group_chat=True) for i in range(5)]
+        path = os.path.join(self.tmp.name, 'chatlog.json')
+        Path(path).write_text(json.dumps(rows, ensure_ascii=False), encoding='utf-8')
+        code, out, err = self._run(['date', '2026-12-19', '--messages', path, '--no-ai',
+                                    '--out', self.out, '--poster'])
+        self.assertEqual(code, 2)
+        self.assertIn('chatlog-keeper JSON 不支持 --poster', err)
+
+    def test_poster_failure_returns_2_but_keeps_report(self):
+        def boom(ev, g, **kw):
+            if g['group'] == 'demo_group_alpha':
+                raise ValueError('海报生成失败：浏览器不可用')
+            png = Path(kw['out_dir']) / 'p.png'
+            png.parent.mkdir(parents=True, exist_ok=True)
+            png.write_bytes(b'x')
+            return dict(png=png, out_dir=Path(kw['out_dir']), reviewed=True)
+
+        with mock.patch.object(cli.poster_mod, 'render_poster', side_effect=boom):
+            code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--no-ai',
+                                        '--out', self.out, '--poster'])
+        self.assertEqual(code, 2)
+        self.assertIn('海报失败', err)
+        self.assertEqual(len(list(Path(self.out).glob('*.md'))), 1)
 
 
 if __name__ == '__main__':

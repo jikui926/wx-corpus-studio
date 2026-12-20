@@ -77,8 +77,10 @@ def render_markdown(report, evidence_by_group, max_raw=20, max_cited=12):
 
     lines.append('---')
     lines.append('')
-    lines.append('> 生成说明：%s。来源 ID 对应原始数据中的消息记录（wxbase.db 为 `db:<id>`），可在“来源原文”中逐条核对。' % (
-        MODE_TEXT.get(report.get('mode'), report.get('mode', ''))))
+    lines.append('> 生成说明：%s。来源 ID 对应原始数据中的消息记录（wxbase.db 优先 `db:sid:<server_id>`，'
+                 'server_id 缺失或重复时退回 `db:<rowid>`；标准 JSON 为 `js:<id>`，chatlog-keeper 为 `ck:<索引>`），'
+                 '可在“来源原文”中逐条核对。' % (
+                     MODE_TEXT.get(report.get('mode'), report.get('mode', ''))))
     lines.append('> 本报告基于本地数据源快照，不代表微信实时全量；工作群内容外发前请先脱敏。')
     if all_warnings:
         lines.append('')

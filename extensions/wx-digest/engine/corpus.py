@@ -5,8 +5,10 @@ Design notes
 - wxbase.db is always opened read-only (URI mode=ro + PRAGMA query_only=ON).
 - Evidence items are normalized to: id / group / group_label / sender / sender_id /
   time (ISO 8601, Asia/Shanghai) / text / known_sender.
-- Message ids are stable per source: ``db:<rowid>`` for wxbase.db, ``ck:<index>`` for
-  chatlog-keeper exports, ``js:<id>`` for standard JSON.
+- Message ids are stable per source: ``db:sid:<sid>`` for wxbase.db when the server id is
+  present and unique (falls back to ``db:<rowid>``), ``ck:<index>`` for chatlog-keeper
+  exports, ``js:<id>`` for standard JSON. Every db message also carries ``rowid`` so the
+  poster bridge can map ids back to group-digest's ``db:<rowid>``.
 - Media decryption material embedded in message text is redacted before export.
   (redact_media_keys is adapted from extensions/group-digest/engine/corpus.py, MIT.)
 """
@@ -133,6 +135,21 @@ def _iso_from_ts(ts):
     return datetime.fromtimestamp(int(ts), BEIJING).isoformat()
 
 
+def _stable_ids(rows, cols):
+    """Prefer server ids (stable across rebuilds); fall back to rowid when missing/duplicated."""
+    sid_counts = {}
+    if 'sid' in cols:
+        for r in rows:
+            s = str(r['sid'] or '').strip()
+            if s:
+                sid_counts[s] = sid_counts.get(s, 0) + 1
+    ids = []
+    for r in rows:
+        s = str(r['sid'] or '').strip() if 'sid' in cols else ''
+        ids.append('db:sid:%s' % s if s and sid_counts.get(s) == 1 else 'db:%s' % r['id'])
+    return ids
+
+
 def from_db(path, group, start_day, end_day=None, include_direct=False):
     """Read one conversation between two Beijing dates (both inclusive) from wxbase.db."""
     start = parse_day(start_day)
@@ -172,7 +189,8 @@ def from_db(path, group, start_day, end_day=None, include_direct=False):
 
         ctype = None
         messages = []
-        for r in rows:
+        ids = _stable_ids(rows, cols)
+        for idx, r in enumerate(rows):
             if 'ts' in cols and r['ts'] is not None:
                 ts = int(r['ts'])
                 dt = datetime.fromtimestamp(ts, BEIJING)
@@ -187,7 +205,7 @@ def from_db(path, group, start_day, end_day=None, include_direct=False):
             sender = r['sender_full'] or '未知'
             wxid = (r['sender_wxid'] if 'sender_wxid' in cols else '') or sender
             messages.append(dict(
-                id='db:%s' % r['id'], group=slug, group_label=labels.get(slug, slug),
+                id=ids[idx], rowid=r['id'], group=slug, group_label=labels.get(slug, slug),
                 sender=sender, sender_id=hashlib.sha256(str(wxid).encode()).hexdigest()[:16],
                 known_sender=bool(r['sender_full']), ts=ts,
                 time=dt.isoformat(), text=text))
@@ -218,6 +236,15 @@ def _strip_ts(messages):
 
 def _is_chatlog_records(records):
     return bool(records) and isinstance(records[0], dict) and 'chat_room' in records[0] and 'ts' in records[0]
+
+
+def is_chatlog_json(path):
+    """True when the JSON file is a chatlog-keeper export (not supported by --poster)."""
+    try:
+        rows = _load_json_rows(path)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return False
+    return _is_chatlog_records(rows)
 
 
 def _load_json_rows(path):

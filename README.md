@@ -238,15 +238,16 @@ cp -r skills/wechat-corpus-pipeline-code/wxlocal/analyze  <data-prep-code>/wxloc
 
 ## 扩展：群聊日报 / 周报（`extensions/wx-digest`）
 
-建库之后想按天/按周看「每个群聊了什么」，用 `extensions/wx-digest`：只读 `wxlocal/wxbase.db`（或 chatlog-keeper / 标准消息 JSON），输出多群 Markdown 日报与周报，每条要点带消息来源 ID。只用标准库，未配置模型时自动输出摘录草稿。
+建库之后想按天/按周看「每个群聊了什么」，用 `extensions/wx-digest`：只读 `wxlocal/wxbase.db`（或 chatlog-keeper / 标准消息 JSON），输出多群 Markdown 日报与周报，每条要点带消息来源 ID（`wxbase.db` 优先 `db:sid:<server_id>`，缺失/重复时退回 `db:<rowid>`）。只用标准库，未配置模型时自动输出摘录草稿。
 
 ```powershell
 python extensions\wx-digest\engine\cli.py today --db wxlocal\wxbase.db            # 今天日报
 python extensions\wx-digest\engine\cli.py week --db wxlocal\wxbase.db             # 本周周报
 python extensions\wx-digest\engine\cli.py date 2026-12-19 --db wxlocal\wxbase.db --no-ai
+python extensions\wx-digest\engine\cli.py date 2026-12-19 --db wxlocal\wxbase.db --poster   # 日报 + 单群海报长图
 ```
 
-模型配置（可选）：`WX_DIGEST_API_KEY` / `WX_DIGEST_API_BASE` / `WX_DIGEST_MODEL`。详见 [extensions/wx-digest/README.md](extensions/wx-digest/README.md) 与 [SKILL.md](extensions/wx-digest/SKILL.md)。需要单群单日的海报长图，用 [extensions/group-digest](extensions/group-digest/README.md)。
+模型配置（可选）：`WX_DIGEST_API_KEY` / `WX_DIGEST_API_BASE` / `WX_DIGEST_MODEL`。加 `--poster` 时由 `extensions/group-digest` 负责校验与出图（需要 numpy、Pillow、本机浏览器与中文字体）。详见 [extensions/wx-digest/README.md](extensions/wx-digest/README.md) 与 [SKILL.md](extensions/wx-digest/SKILL.md)。
 
 ## 隐私与安全（七原则）
 

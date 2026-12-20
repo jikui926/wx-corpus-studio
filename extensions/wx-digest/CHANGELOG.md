@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.2.0（2026-12-20）
+
+第二批合并：海报桥接、稳定来源 ID、CI 补齐。
+
+- 新增 `--poster`（仅单日日报）：把每群结果交给 `extensions/group-digest` 校验并渲染主题长图；新增 `--poster-dir`、`--theme`（默认 auto）。AI 归纳走 `review.json` 校验（标“归纳稿”），摘录草稿走 group-digest 自带草稿（标“摘录草稿”）；失败返回退出码 2。
+- 新增 `engine/poster.py`：wx-digest 消息 ID 到 group-digest ID 的映射（`db:sid:<sid>` / `db:<rowid>` → `db:<rowid>`，`js:<id>` → `<id>`）、逐字引语校验与降级摘录。
+- 来源 ID 调整：`wxbase.db` 优先 `db:sid:<server_id>`（`sid` 非空且不重复），否则 `db:<rowid>`；消息附带 `rowid` 供海报映射。
+- CI 新增 `group-digest` job（ubuntu/windows × 3.10/3.13），跑 group-digest 自带 20 个测试。
+- 测试从 27 个增加到 37 个。
+
 ## 0.1.0（2026-12-20）
 
 首个版本，作为 `wechat-corpus-toolkit` 的新扩展加入。

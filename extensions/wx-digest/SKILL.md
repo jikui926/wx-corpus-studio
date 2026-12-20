@@ -21,7 +21,8 @@ description: 从本人授权的 wxbase.db（wechat-corpus-toolkit 分析库）�
    也支持 `today` / `yesterday` / `week [--start --end]`。
 3. 只出摘录草稿（不调用模型）：加 `--no-ai`。没有配置 Key 时也会自动降级为摘录草稿并给出提示。
 4. 只要部分群：`--groups "群A,群B"`；需要包含私聊：`--include-direct`。
-5. 交付前检查报告：每条要点必须带 `[来源: 消息ID]`，且“来源原文”能逐条对上；生成方式必须标明“AI 归纳”或“摘录草稿”。
+5. 要单群海报长图：仅单日日报可加 `--poster`（可选 `--poster-dir`、`--theme auto|01-04|中文名`），由同仓库 `extensions/group-digest` 子进程校验并渲染，默认输出到报告同级的 `posters/<群 slug>/`。`week` 不能加 `--poster`；chatlog-keeper JSON 不支持 `--poster`。海报失败会以退出码 2 结束，不要当作成功。
+6. 交付前检查报告：每条要点必须带 `[来源: 消息ID]`，且“来源原文”能逐条对上；生成方式必须标明“AI 归纳”或“摘录草稿”。wxbase.db 的消息 ID 优先为 `db:sid:<server_id>`，`sid` 缺失或重复时退回 `db:<rowid>`。
 
 ## 模型配置（可选）
 
@@ -38,5 +39,6 @@ description: 从本人授权的 wxbase.db（wechat-corpus-toolkit 分析库）�
 - 每条模型要点都必须带 `source_ids`，且只能引用本次证据里存在的消息 ID；未知 ID、伪造引语（不是原文逐字片段）会被丢弃并记入“生成提示”。
 - 模型返回无法解析或调用失败时，该群自动降级为摘录草稿，不会编造内容。
 - 总览是跨群编辑归纳，报告里明确标注，不构成事实断言。
+- 海报链路：AI 归纳模式走 group-digest 的 `--review` 校验（来源 ID、逐字引语、署名、统计一致），标“归纳稿”；摘录草稿模式不传 review，由 group-digest 出它自带的摘录草稿，标“摘录草稿”，不冒充归纳。需要本机 Edge/Chrome/Chromium 与中文字体（`extensions/group-digest/requirements.txt`：numpy、Pillow）。不修改 group-digest 目录。
 - 失败即报错退出（非零退出码）：日期格式错误、库不存在、群名不唯一、未知参数。不要关闭校验来宣布通过。
 - 输出默认写到 `<仓库>/wxlocal/reports/digest/`；报告基于本地数据源快照，不代表微信实时全量。

@@ -14,6 +14,10 @@ Every digest command accepts:
   --max-chars N                 per-chunk character budget (default 6000)
   --workers N                   parallel group summarization (default 4)
   --max-points N                max bullet points per group (default 5)
+  --poster                      single-day digests only: also render one PNG poster per
+                                group through extensions/group-digest (subprocess)
+  --poster-dir PATH             poster root (default: <report dir>/posters/)
+  --theme NAME                  poster theme: auto (default), 01-04 or Chinese names
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ from pathlib import Path
 
 import corpus
 import llm
+import poster as poster_mod
 import report as report_mod
 import summarize
 
@@ -140,6 +145,38 @@ def _run_digest(args, start, end, kind):
     for g in rep['groups']:
         for w in g.get('warnings', []):
             print('   ⚠️  %s：%s' % (g['label'], w))
+
+    if getattr(args, 'poster', False):
+        return _render_posters(args, rep, evidences, start, end, out_path)
+    return 0
+
+
+def _render_posters(args, rep, evidences, start, end, out_path):
+    """Render one group-digest poster per group for a single-day digest."""
+    if start != end:
+        raise ValueError('周报不支持 --poster，请用 date 命令按单日生成海报')
+    src_kind, src_path = _source_kind(args)
+    if src_kind == 'messages' and corpus.is_chatlog_json(src_path):
+        raise ValueError('chatlog-keeper JSON 不支持 --poster，请改用 --db 或标准消息 JSON')
+    poster_root = Path(args.poster_dir) if getattr(args, 'poster_dir', None) else out_path.parent / 'posters'
+    theme = getattr(args, 'theme', None) or 'auto'
+    failures = []
+    for g, ev in zip(rep['groups'], evidences):
+        gdir = poster_root / poster_mod.safe_dirname(g['group'])
+        try:
+            res = poster_mod.render_poster(ev, g, day=start.isoformat(), source_kind=src_kind,
+                                           source_path=src_path, out_dir=gdir, theme=theme)
+        except Exception as e:  # one failed poster must not hide the others, but must fail loudly
+            failures.append('%s：%s' % (g['label'], e))
+            print('❌ 海报失败 %s：%s' % (g['label'], e), file=sys.stderr)
+        else:
+            label = 'AI 归纳' if res.get('reviewed') else 'group-digest 摘录草稿'
+            print('🖼️  海报（%s）：%s' % (label, res['png']))
+    if failures:
+        print('海报生成失败 %d/%d 个群：%s' % (len(failures), len(rep['groups']), '；'.join(failures)),
+              file=sys.stderr)
+        return 2
+    print('🖼️  海报输出目录：%s' % poster_root)
     return 0
 
 
@@ -178,6 +215,10 @@ def _add_run_args(p):
     p.add_argument('--max-chars', type=int, default=6000, help='每段喂给模型的字符预算（默认 6000）')
     p.add_argument('--workers', type=int, default=4, help='并发总结的群数（默认 4）')
     p.add_argument('--max-points', type=int, default=5, help='每群最多要点数（默认 5）')
+    p.add_argument('--poster', action='store_true',
+                   help='同时用 extensions/group-digest 生成单群海报长图（仅单日日报，需本机浏览器与中文字体）')
+    p.add_argument('--poster-dir', help='海报输出根目录（默认与报告同级的 posters/）')
+    p.add_argument('--theme', default='auto', help='海报主题：auto（默认）/ 01-04 / 中文名')
 
 
 def build_parser():
