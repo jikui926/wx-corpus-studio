@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+generated/
+private/
+themes/
+*.db
+*.db-*
+*.sqlite*
+key_*.txt
+.env*
+data/daily_20*.json
+!data/daily_sample.json

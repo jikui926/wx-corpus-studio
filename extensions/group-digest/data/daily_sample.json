@@ -1,0 +1,322 @@
+{
+  "meta": {
+    "group": "星图读书实验室",
+    "date": "2026-01-01",
+    "title": "星图读书实验室<br>目录索引试验日报",
+    "kicker": "群聊日报",
+    "subtitle": "可追溯的本地消息摘要",
+    "kind": "每日学习日报",
+    "verified": "完全虚构的演示消息 · 摘录稿 · 非真实群聊",
+    "lead": "",
+    "tags": [
+      "本地消息",
+      "来源可查"
+    ]
+  },
+  "stats": [
+    {
+      "value": "8",
+      "label": "条消息"
+    },
+    {
+      "value": "3",
+      "label": "位可识别发言人"
+    },
+    {
+      "value": "1",
+      "label": "个可用链接"
+    },
+    {
+      "value": "8",
+      "label": "峰值小时"
+    }
+  ],
+  "stories": [
+    {
+      "no": "01",
+      "title": "消息摘录：今天的星图读书实验安排在傍晚六点，讨论如何为纸质目录建立索引。",
+      "body": "今天的星图读书实验安排在傍晚六点，讨论如何为纸质目录建立索引。",
+      "background": "按内容相似度聚合的原消息摘录，不代表群内共识。",
+      "points": [
+        {
+          "who": "林舟",
+          "text": "今天的星图读书实验安排在傍晚六点，讨论如何为纸质目录建立索引。",
+          "source_ids": [
+            "fiction-01"
+          ]
+        }
+      ],
+      "controversy": "尚未进行语义判断",
+      "conclusion": {
+        "type": "待审核",
+        "text": "请结合来源核查上下文"
+      },
+      "quote": "今天的星图读书实验安排在傍晚六点，讨论如何为纸质目录建立索引。",
+      "quote_by": "林舟 ｜ 08:10:00 ｜ fiction-01",
+      "quote_source_id": "fiction-01",
+      "source_ids": [
+        "fiction-01"
+      ],
+      "evidence": 1
+    },
+    {
+      "no": "02",
+      "title": "消息摘录：我已经试过按书名拼音排序，但同名作品需要补上出版年份。",
+      "body": "我已经试过按书名拼音排序，但同名作品需要补上出版年份。",
+      "background": "按内容相似度聚合的原消息摘录，不代表群内共识。",
+      "points": [
+        {
+          "who": "乔木",
+          "text": "我已经试过按书名拼音排序，但同名作品需要补上出版年份。",
+          "source_ids": [
+            "fiction-02"
+          ]
+        }
+      ],
+      "controversy": "尚未进行语义判断",
+      "conclusion": {
+        "type": "待审核",
+        "text": "请结合来源核查上下文"
+      },
+      "quote": "我已经试过按书名拼音排序，但同名作品需要补上出版年份。",
+      "quote_by": "乔木 ｜ 08:20:00 ｜ fiction-02",
+      "quote_source_id": "fiction-02",
+      "source_ids": [
+        "fiction-02"
+      ],
+      "evidence": 1
+    },
+    {
+      "no": "03",
+      "title": "消息摘录：纸质目录索引建议保留书名、年份与书架位置三个字段。",
+      "body": "纸质目录索引建议保留书名、年份与书架位置三个字段。",
+      "background": "按内容相似度聚合的原消息摘录，不代表群内共识。",
+      "points": [
+        {
+          "who": "林舟",
+          "text": "纸质目录索引建议保留书名、年份与书架位置三个字段。",
+          "source_ids": [
+            "fiction-03"
+          ]
+        }
+      ],
+      "controversy": "尚未进行语义判断",
+      "conclusion": {
+        "type": "待审核",
+        "text": "请结合来源核查上下文"
+      },
+      "quote": "纸质目录索引建议保留书名、年份与书架位置三个字段。",
+      "quote_by": "林舟 ｜ 09:15:00 ｜ fiction-03",
+      "quote_source_id": "fiction-03",
+      "source_ids": [
+        "fiction-03"
+      ],
+      "evidence": 1
+    },
+    {
+      "no": "04",
+      "title": "消息摘录：我可以准备两张虚构书单，用来比较不同索引字段的查找速度。",
+      "body": "我可以准备两张虚构书单，用来比较不同索引字段的查找速度。",
+      "background": "按内容相似度聚合的原消息摘录，不代表群内共识。",
+      "points": [
+        {
+          "who": "阿岚",
+          "text": "我可以准备两张虚构书单，用来比较不同索引字段的查找速度。",
+          "source_ids": [
+            "fiction-04"
+          ]
+        }
+      ],
+      "controversy": "尚未进行语义判断",
+      "conclusion": {
+        "type": "待审核",
+        "text": "请结合来源核查上下文"
+      },
+      "quote": "我可以准备两张虚构书单，用来比较不同索引字段的查找速度。",
+      "quote_by": "阿岚 ｜ 10:05:00 ｜ fiction-04",
+      "quote_source_id": "fiction-04",
+      "source_ids": [
+        "fiction-04"
+      ],
+      "evidence": 1
+    },
+    {
+      "no": "05",
+      "title": "消息摘录：示例说明在 https://example.org/catalog-gu",
+      "body": "示例说明在 https://example.org/catalog-guide ，这个网址仅用于演示。",
+      "background": "按内容相似度聚合的原消息摘录，不代表群内共识。",
+      "points": [
+        {
+          "who": "乔木",
+          "text": "示例说明在 https://example.org/catalog-guide ，这个网址仅用于演示。",
+          "source_ids": [
+            "fiction-05"
+          ]
+        }
+      ],
+      "controversy": "尚未进行语义判断",
+      "conclusion": {
+        "type": "待审核",
+        "text": "请结合来源核查上下文"
+      },
+      "quote": "示例说明在 https://example.org/catalog-guide ，这个网址仅用于演示。",
+      "quote_by": "乔木 ｜ 11:30:00 ｜ fiction-05",
+      "quote_source_id": "fiction-05",
+      "source_ids": [
+        "fiction-05"
+      ],
+      "evidence": 1
+    }
+  ],
+  "insights": [],
+  "followups": [],
+  "links": [
+    {
+      "no": "01",
+      "title": "群内分享链接",
+      "url": "https://example.org/catalog-guide",
+      "note": "乔木 11:30:00 ｜ 来源 fiction-05",
+      "source_ids": [
+        "fiction-05"
+      ]
+    }
+  ],
+  "summary": {
+    "text": "当日 8 条消息，3 人参与；以下是来源摘录，尚未进行 AI 语义归纳。",
+    "source_ids": [
+      "fiction-01",
+      "fiction-02",
+      "fiction-03",
+      "fiction-04",
+      "fiction-05"
+    ]
+  },
+  "activity": {
+    "total": 8,
+    "hours": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "rank": [
+      {
+        "name": "林舟",
+        "n": 3
+      },
+      {
+        "name": "乔木",
+        "n": 3
+      },
+      {
+        "name": "阿岚",
+        "n": 2
+      }
+    ],
+    "unknown_sender_messages": 0
+  },
+  "sources": [
+    {
+      "id": "fiction-01",
+      "group": "星图读书实验室",
+      "sender": "林舟",
+      "time": "2026-01-01T08:10:00+08:00",
+      "text": "今天的星图读书实验安排在傍晚六点，讨论如何为纸质目录建立索引。",
+      "known_sender": true,
+      "sender_id": "林舟"
+    },
+    {
+      "id": "fiction-02",
+      "group": "星图读书实验室",
+      "sender": "乔木",
+      "time": "2026-01-01T08:20:00+08:00",
+      "text": "我已经试过按书名拼音排序，但同名作品需要补上出版年份。",
+      "known_sender": true,
+      "sender_id": "乔木"
+    },
+    {
+      "id": "fiction-03",
+      "group": "星图读书实验室",
+      "sender": "林舟",
+      "time": "2026-01-01T09:15:00+08:00",
+      "text": "纸质目录索引建议保留书名、年份与书架位置三个字段。",
+      "known_sender": true,
+      "sender_id": "林舟"
+    },
+    {
+      "id": "fiction-04",
+      "group": "星图读书实验室",
+      "sender": "阿岚",
+      "time": "2026-01-01T10:05:00+08:00",
+      "text": "我可以准备两张虚构书单，用来比较不同索引字段的查找速度。",
+      "known_sender": true,
+      "sender_id": "阿岚"
+    },
+    {
+      "id": "fiction-05",
+      "group": "星图读书实验室",
+      "sender": "乔木",
+      "time": "2026-01-01T11:30:00+08:00",
+      "text": "示例说明在 https://example.org/catalog-guide ，这个网址仅用于演示。",
+      "known_sender": true,
+      "sender_id": "乔木"
+    },
+    {
+      "id": "fiction-06",
+      "group": "星图读书实验室",
+      "sender": "阿岚",
+      "time": "2026-01-01T15:00:00+08:00",
+      "text": "下午试验发现颜色标签在黑白打印时无法区分，需要增加文字缩写。",
+      "known_sender": true,
+      "sender_id": "阿岚"
+    },
+    {
+      "id": "fiction-07",
+      "group": "星图读书实验室",
+      "sender": "林舟",
+      "time": "2026-01-01T15:12:00+08:00",
+      "text": "同意增加文字缩写，先用三个字符表示书架区域，结果明天再复核。",
+      "known_sender": true,
+      "sender_id": "林舟"
+    },
+    {
+      "id": "fiction-08",
+      "group": "星图读书实验室",
+      "sender": "乔木",
+      "time": "2026-01-01T18:00:00+08:00",
+      "text": "今晚先核对字段完整性，不把查找速度快慢当成已验证的结果。",
+      "known_sender": true,
+      "sender_id": "乔木"
+    }
+  ],
+  "provenance": {
+    "mode": "extractive",
+    "coverage": "本地数据源当日可用消息，非微信实时同步保证",
+    "timezone": "Asia/Shanghai",
+    "available_range": null
+  },
+  "footer": [
+    "统计来自所选数据源；消息 ID、发言人和时间见 sources.json",
+    "摘录草稿，引用存在性已校验；观点与事实仍需人工复核"
+  ]
+}

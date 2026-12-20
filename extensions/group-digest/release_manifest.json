@@ -1,0 +1,134 @@
+{
+  "version": "2.0.0",
+  "sample": "independently fictional",
+  "files": [
+    {
+      "path": ".gitignore",
+      "sha256": "ae60f96f584a8ad9bb14faf173bc7b5eeb2814f91bf065da789e656826b9e9d4"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "e0b46c030a19e274f8aa30e8fbed2f5681fb828baf837fb22b63b8ae65d18d2e"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "bffba248bcebc4f3a015ce32fff4f411ef5abd704fa2ecdac15322e22bd216a3"
+    },
+    {
+      "path": "README.md",
+      "sha256": "b747fcd1a12bb7f4860bc4df98fd7337bf1264a5a42b772d5f1302fe6e7d3a7d"
+    },
+    {
+      "path": "SKILL.md",
+      "sha256": "8937d508a54dd2fe99487374f443cc1cc39f93e88a4c428ad265f199bb73b808"
+    },
+    {
+      "path": "data/daily_sample.json",
+      "sha256": "e9453ee0b4c474446843a273d3d512ce9d977e138d008c373662685eba69d56e"
+    },
+    {
+      "path": "data/messages_sample.json",
+      "sha256": "1ea4e97e8e2e750b8f2266e0b0b5d08d14e64cc9ba520c4af90a08b530bc59c1"
+    },
+    {
+      "path": "engine/README.md",
+      "sha256": "8d52ce5c822c5e4479923cdeedcd3ec5ee9ea689edcd8d124dbe2cf1ac79f71d"
+    },
+    {
+      "path": "engine/browser_lock.py",
+      "sha256": "a86183867e4a9f21fd644ad9f585b063b6e9b6804102f245ad0d74d486eae605"
+    },
+    {
+      "path": "engine/build.py",
+      "sha256": "8b47d4d74cd1b309e386b10c23c21bc9cc11e9650a03f40aca9e26454acc4acd"
+    },
+    {
+      "path": "engine/build_full.py",
+      "sha256": "0fbde2265434d271ab79183b3e03fa8f597457fa123e59018d9366ef1c038375"
+    },
+    {
+      "path": "engine/colors.py",
+      "sha256": "b87cc4bd2f8cb5af36406f55fbf60ce3f6eab0fc72442259e0a4832cf3f460d6"
+    },
+    {
+      "path": "engine/contrast.py",
+      "sha256": "3e9edaa68b292242e57df23239ba519ded80eaadd7e4066746013be5c99fe30f"
+    },
+    {
+      "path": "engine/corpus.py",
+      "sha256": "617ed08563110dad7dd7a6d127f2ddf0b57aa08b6eaff6c0a00e6a9a3b89d108"
+    },
+    {
+      "path": "engine/daily.py",
+      "sha256": "1b24e0f0f6c2ff2f888b96ca4d1d9539bb82bf1c143f3d49ffa8aecfc62430bc"
+    },
+    {
+      "path": "engine/digest.py",
+      "sha256": "2323fb168e3a82a30e230718caf437f6c8f98ed3ff3dcb5a9aa4af52c40f809b"
+    },
+    {
+      "path": "engine/export.py",
+      "sha256": "dd4b7e7af7e9739f0e294ddfd5298e994926fae639a735b720f19093e02aa952"
+    },
+    {
+      "path": "engine/fontutil.py",
+      "sha256": "02167d17598f8235e31b1c58fe9ba7d67d836df5df18570c90e10d88e73a5adb"
+    },
+    {
+      "path": "engine/pick.py",
+      "sha256": "981dbb8808b8a94bf753b328f3d6010e5a8cb0d8942dd7326ebd753137d8554b"
+    },
+    {
+      "path": "engine/probe.py",
+      "sha256": "2613a6408056b2e5806af20572e01363948aa493e19cdbb95b3c0dd0cb9fdc5b"
+    },
+    {
+      "path": "engine/render.py",
+      "sha256": "65d7c7b7f6b94a85fed456d2d3d69fd95dd4ce36a5363557d75fc419a52a1c86"
+    },
+    {
+      "path": "engine/render_full.py",
+      "sha256": "d80bafa0bef21213a0dee62c798617200457d48a43eec8e04736128b0c1f2b2b"
+    },
+    {
+      "path": "engine/sample_data.py",
+      "sha256": "e4dcc102a4fb75fef271270925cda139ae57b03a86229daf16cb43e93f611a20"
+    },
+    {
+      "path": "engine/shot.py",
+      "sha256": "14d5a043ef1206447f83add50973eabefc3060d61d2b9ee9a814cea65b263d57"
+    },
+    {
+      "path": "engine/themes.py",
+      "sha256": "d4708ee88fc30b6fa03409cc90d3b7e96d00a95330c915176100bb3cb0b699a7"
+    },
+    {
+      "path": "engine/validation.py",
+      "sha256": "d8d42a920e68706721cd0d889891dc04cd4bee413b020b2c4d3a0c1584dfb5aa"
+    },
+    {
+      "path": "engine/verify.py",
+      "sha256": "d3eaa424e1c20b8bc39df2b37510851cf9a0ba487a4f608be2fa741980f97afd"
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "6daefc5669913a2a8e15b7d8a7e1adee83dc7900375c0e9f557bc1debf22e2a5"
+    },
+    {
+      "path": "tests/test_cli.py",
+      "sha256": "dc44dd78ccd82194c3cf8a88e3085f04df7e9cc663d4be27cffc75d05554c4c3"
+    },
+    {
+      "path": "tests/test_corpus.py",
+      "sha256": "aef8f9a5626a7b5c9d14d30f151eb4f9a1757e2716a720ce6f665b935542b46a"
+    },
+    {
+      "path": "tests/test_pipeline.py",
+      "sha256": "61cdb4b4cfe5f38bc18f3b9db34ed39cda2a5b71958f113ff54e0386bc86bf88"
+    },
+    {
+      "path": "tests/visual_smoke.py",
+      "sha256": "cbf733968f1322548f23757bde9967c5de13079473fcefd0cdd2129adc69eb40"
+    }
+  ]
+}
