@@ -1,0 +1,13 @@
+# 变更记录
+
+## 0.1.0（2026-12-20）
+
+首个版本，作为 `wechat-corpus-toolkit` 的新扩展加入。
+
+- 多群日报 / 周报：`today` / `yesterday` / `date` / `week`，输出 Markdown。
+- 三种数据源：`wxbase.db`（只读）、chatlog-keeper JSON、标准消息 JSON。
+- 默认只统计群聊，`--include-direct` 才包含私聊；群显示名取自 `wx_membership`。
+- 未配置模型或 `--no-ai` 时输出摘录草稿；配置 OpenAI 兼容接口后做 AI 归纳。
+- 分段 map-reduce 替代 12,000 字符截断，单条超长消息带“已截断”标记。
+- 要点来源 ID 校验、引语逐字校验，失败丢弃并记入“生成提示”；模型异常自动降级。
+- 只用标准库；新增 25 个 unittest 用例。

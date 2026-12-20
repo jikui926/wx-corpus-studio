@@ -236,6 +236,18 @@ cp -r skills/wechat-corpus-pipeline-code/wxlocal/analyze  <data-prep-code>/wxloc
 - **内容资产挖掘** —— 金句 Top-N 作为公众号/知乎/短视频选题库；观点演化线作为内容素材
 - **完全离线分析场景** —— 敏感语料搭配本地 LLM 全链离线判读，合规场景（政企内网、数据出境受限环境）的分析能力底座
 
+## 扩展：群聊日报 / 周报（`extensions/wx-digest`）
+
+建库之后想按天/按周看「每个群聊了什么」，用 `extensions/wx-digest`：只读 `wxlocal/wxbase.db`（或 chatlog-keeper / 标准消息 JSON），输出多群 Markdown 日报与周报，每条要点带消息来源 ID。只用标准库，未配置模型时自动输出摘录草稿。
+
+```powershell
+python extensions\wx-digest\engine\cli.py today --db wxlocal\wxbase.db            # 今天日报
+python extensions\wx-digest\engine\cli.py week --db wxlocal\wxbase.db             # 本周周报
+python extensions\wx-digest\engine\cli.py date 2026-12-19 --db wxlocal\wxbase.db --no-ai
+```
+
+模型配置（可选）：`WX_DIGEST_API_KEY` / `WX_DIGEST_API_BASE` / `WX_DIGEST_MODEL`。详见 [extensions/wx-digest/README.md](extensions/wx-digest/README.md) 与 [SKILL.md](extensions/wx-digest/SKILL.md)。需要单群单日的海报长图，用 [extensions/group-digest](extensions/group-digest/README.md)。
+
 ## 隐私与安全（七原则）
 
 1. **数据源不出本机** —— 工具链（提 key/解密/导出/建库/分析）全在本机运行，原始库、密钥、明文镜像永不离开本机；用云端 LLM 判读时，出本机的只是你主动筛出（可先脱敏）的候选包/抽样包文本——敏感语料请直接选本地模型判读，即可端到端完全离线

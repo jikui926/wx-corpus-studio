@@ -1,0 +1,2 @@
+# wx-digest 只用 Python 标准库，无必装依赖。
+# 可选：模型归纳通过 OpenAI 兼容 HTTP 接口（urllib）调用，不需要 openai SDK。

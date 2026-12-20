@@ -1,0 +1,242 @@
+"""wx-digest CLI: multi-group daily / weekly Markdown digest with traceable sources.
+
+Commands:
+  wx-digest list-groups [--db PATH | --messages PATH] [--include-direct]
+  wx-digest today | yesterday | date YYYY-MM-DD | week [--start --end]
+  wx-digest info
+
+Every digest command accepts:
+  --db PATH | --messages PATH   data source (default: <repo>/wxlocal/wxbase.db)
+  --groups A,B                  only these groups (slug or display name)
+  --no-ai                       extractive draft only, never call a model
+  --include-direct              include 1v1 private chats (default: groups only)
+  --out PATH                    output file or directory
+  --max-chars N                 per-chunk character budget (default 6000)
+  --workers N                   parallel group summarization (default 4)
+  --max-points N                max bullet points per group (default 5)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import corpus
+import llm
+import report as report_mod
+import summarize
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_DB = REPO_ROOT / 'wxlocal' / 'wxbase.db'
+DEFAULT_OUT_DIR = REPO_ROOT / 'wxlocal' / 'reports' / 'digest'
+
+
+def _utf8_stdio():
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding='utf-8', errors='replace')
+        except Exception:
+            pass
+
+
+def _parse_date(s):
+    return corpus.parse_day(s)
+
+
+def _source_kind(args):
+    if args.messages:
+        return 'messages', Path(args.messages)
+    return 'db', Path(args.db) if args.db else DEFAULT_DB
+
+
+def _available_groups(kind, path, include_direct):
+    return corpus.db_groups(path, include_direct) if kind == 'db' else corpus.json_groups(path, include_direct)
+
+
+def _pick_groups(args, kind, path, include_direct):
+    groups = _available_groups(kind, path, include_direct)
+    if not groups:
+        return []
+    if not args.groups:
+        return [g['group'] for g in groups]
+    names = [g['group'] for g in groups]
+    labels = {g['group']: g['label'] for g in groups}
+    picked = []
+    for raw in args.groups.split(','):
+        q = raw.strip()
+        if not q:
+            continue
+        slug = corpus._resolve_group(names, labels, q)
+        if slug not in picked:
+            picked.append(slug)
+    return picked
+
+
+def _collect_evidences(args, start, end):
+    kind, path = _source_kind(args)
+    include_direct = bool(getattr(args, 'include_direct', False))
+    slugs = _pick_groups(args, kind, path, include_direct)
+    evidences = []
+    for slug in slugs:
+        if kind == 'db':
+            ev = corpus.from_db(path, slug, start, end, include_direct=include_direct)
+        else:
+            ev = corpus.from_json(path, slug, start, end, include_direct=include_direct)
+        if ev['messages']:
+            evidences.append(ev)
+    return evidences
+
+
+def _output_path(out, label):
+    default_name = label.replace(' ~ ', '_').replace(' ', '_') + '_report.md'
+    if out:
+        p = Path(out)
+        if p.is_dir() or str(out).endswith(('/', '\\')) or not p.suffix:
+            return p / default_name
+        return p
+    return DEFAULT_OUT_DIR / default_name
+
+
+def _run_digest(args, start, end, kind):
+    label = start.isoformat() if start == end else '%s ~ %s' % (start.isoformat(), end.isoformat())
+    print('📅 生成 %s 的群聊%s' % (label, kind))
+    evidences = _collect_evidences(args, start.isoformat(), end.isoformat())
+    if not evidences:
+        print('✅ 没有匹配的消息（检查日期范围、--db/--messages 或 --include-direct）')
+        return 0
+    total = sum(len(ev['messages']) for ev in evidences)
+    print('📊 共 %d 个群，%d 条消息' % (len(evidences), total))
+
+    cfg = llm.from_env()
+    no_ai = bool(args.no_ai)
+    if not no_ai and not cfg.available:
+        print('⚠️  未配置模型 Key（WX_DIGEST_API_KEY / OPENAI_API_KEY），自动降级为摘录草稿（等同 --no-ai）',
+              file=sys.stderr)
+        no_ai = True
+
+    chat_fn = None
+    if not no_ai:
+        print('🤖 调用模型 %s（%s）...' % (cfg.model, cfg.base))
+        chat_fn = lambda prompt, max_tokens=800: llm.chat(prompt, max_tokens=max_tokens, config=cfg)
+
+    rep = summarize.build_report(
+        evidences, label, kind, chat_fn=chat_fn,
+        workers=getattr(args, 'workers', 4), max_chars=getattr(args, 'max_chars', 6000),
+        max_points=getattr(args, 'max_points', 5))
+    md = report_mod.render_markdown(rep, {ev['group']: ev for ev in evidences})
+
+    out_path = _output_path(getattr(args, 'out', None), label)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_path.with_suffix(out_path.suffix + '.tmp')
+    tmp.write_text(md, encoding='utf-8')
+    tmp.replace(out_path)
+
+    mode = report_mod.MODE_TEXT.get(rep['mode'], rep['mode'])
+    print('✅ 已生成：%s' % out_path)
+    print('   生成方式：%s' % mode)
+    for g in rep['groups']:
+        for w in g.get('warnings', []):
+            print('   ⚠️  %s：%s' % (g['label'], w))
+    return 0
+
+
+def cmd_list_groups(args):
+    kind, path = _source_kind(args)
+    groups = _available_groups(kind, path, bool(args.include_direct))
+    print(json.dumps(groups, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_info(args):
+    kind, path = _source_kind(args)
+    groups = _available_groups(kind, path, True)
+    cfg = llm.from_env()
+    total = sum(g['messages'] for g in groups)
+    first = min((g['first'] for g in groups if g['first']), default=None)
+    last = max((g['last'] for g in groups if g['last']), default=None)
+    print('📄 数据源：%s（%s）' % (path, 'wxbase.db' if kind == 'db' else 'messages json'))
+    print('📊 会话数：%d（群 %d / 私聊 %d），消息总数：%d' % (
+        len(groups), sum(1 for g in groups if g['chat_type'] != 'private'),
+        sum(1 for g in groups if g['chat_type'] == 'private'), total))
+    if first or last:
+        print('🕘 时间范围：%s ~ %s' % (first, last))
+    print('🔑 模型 Key：%s' % ('✅ 已配置（%s / %s）' % (cfg.model, cfg.base) if cfg.available else '❌ 未配置（只能生成摘录草稿）'))
+    return 0
+
+
+def _add_run_args(p):
+    src = p.add_mutually_exclusive_group()
+    src.add_argument('--db', help='wxbase.db 路径（默认 <repo>/wxlocal/wxbase.db）')
+    src.add_argument('--messages', help='chatlog-keeper 或标准消息 JSON 路径')
+    p.add_argument('--groups', help='只处理这些群，逗号分隔（slug 或显示名）')
+    p.add_argument('--no-ai', action='store_true', help='不调用模型，只生成摘录草稿')
+    p.add_argument('--include-direct', action='store_true', help='同时包含私聊（默认只统计群聊）')
+    p.add_argument('--out', help='输出文件或目录（无扩展名视为目录；默认 wxlocal/reports/digest/）')
+    p.add_argument('--max-chars', type=int, default=6000, help='每段喂给模型的字符预算（默认 6000）')
+    p.add_argument('--workers', type=int, default=4, help='并发总结的群数（默认 4）')
+    p.add_argument('--max-points', type=int, default=5, help='每群最多要点数（默认 5）')
+
+
+def build_parser():
+    ap = argparse.ArgumentParser(prog='wx-digest', description='微信群聊日报 / 周报生成器（带来源 ID 可追溯）')
+    sub = ap.add_subparsers(dest='command', required=True)
+
+    lg = sub.add_parser('list-groups', help='列出数据源中的群与可用范围')
+    src = lg.add_mutually_exclusive_group()
+    src.add_argument('--db')
+    src.add_argument('--messages')
+    lg.add_argument('--include-direct', action='store_true')
+    lg.set_defaults(func=cmd_list_groups)
+
+    p = sub.add_parser('today', help='今天的群聊日报')
+    _add_run_args(p)
+    p.set_defaults(func=lambda a: _run_digest(a, date.today(), date.today(), '日报'))
+
+    p = sub.add_parser('yesterday', help='昨天的群聊日报')
+    _add_run_args(p)
+    p.set_defaults(func=lambda a: _run_digest(a, date.today() - timedelta(days=1),
+                                             date.today() - timedelta(days=1), '日报'))
+
+    p = sub.add_parser('date', help='指定日期的群聊日报（YYYY-MM-DD）')
+    p.add_argument('date_str')
+    _add_run_args(p)
+    p.set_defaults(func=lambda a: _run_digest(a, _parse_date(a.date_str), _parse_date(a.date_str), '日报'))
+
+    p = sub.add_parser('week', help='一段时间的群聊周报（默认本周一到今天）')
+    p.add_argument('--start', help='开始日期 YYYY-MM-DD（默认本周一）')
+    p.add_argument('--end', help='结束日期 YYYY-MM-DD（默认今天）')
+    _add_run_args(p)
+
+    def _week(a):
+        today = date.today()
+        start = _parse_date(a.start) if a.start else today - timedelta(days=today.weekday())
+        end = _parse_date(a.end) if a.end else today
+        if start > end:
+            raise ValueError('开始日期 %s 晚于结束日期 %s' % (start, end))
+        return _run_digest(a, start, end, '周报')
+    p.set_defaults(func=_week)
+
+    p = sub.add_parser('info', help='显示数据源统计与模型配置状态')
+    src = p.add_mutually_exclusive_group()
+    src.add_argument('--db')
+    src.add_argument('--messages')
+    p.set_defaults(func=cmd_info)
+    return ap
+
+
+def main(argv=None):
+    _utf8_stdio()
+    llm.load_env_file(REPO_ROOT / '.env')
+    args = build_parser().parse_args(argv)
+    try:
+        return int(args.func(args) or 0)
+    except (ValueError, OSError, sqlite3.DatabaseError) as e:
+        print('摘要生成失败：%s' % e, file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())
