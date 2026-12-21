@@ -1,8 +1,32 @@
 # wx-corpus-studio
 
-**[新版双日报入口](SKILL.md)** 支持本地导出叠加、个人待办候选和匿名单群海报。打包用 python scripts/package_corpus.py --out 自选文件名.zip，加 --core 可省去海报。解压后将 wxbase.db 的绝对路径写入技能内 wxlocal/source.local.txt。主题需要完整包、Chrome 或 Edge、中文字体、NumPy 和 Pillow。两种包的 Markdown 都只需 Python 3.10+ 标准库。旧流程仅供内部核查。
+**把本地聊天记录变成可复现的语料分析、每日日报和长图海报。** 从微信 4.x 本地加密库出发，完成解密 → 建库 → 群/人物分析 → 日报与四套主题海报；全程本机运行，语料不出本机。
+
+- **一条命令开始**：`python start.py` 自动检查环境、缺依赖自动装，首次询问是否用 key 解密、是否配置数据源
+- **每日日报**：`python start.py daily` 交互选群、日期、海报主题（01–04）和页尾整理者署名
+- **深度分析**：27 个分析脚本，群画像、人物证据卡、观点演化、私聊互动、金句
+- **完全离线**：工具链只读本机文件；LLM 判读可选本地模型（Ollama / llama.cpp / vLLM）
+
+## 四套海报主题
+
+用虚构示例数据（`docs/themes/demo_messages.json`，不含真实聊天内容）生成的四套主题预览，点图看大图：
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/themes/theme-01.png" width="230" alt="01 深海领航"><br><b>01 深海领航</b><br>深海青金 · 航海探索 · 沉稳<br>阶段成果 / 重要分享</td>
+    <td align="center"><img src="docs/themes/theme-02.png" width="230" alt="02 碧海启航"><br><b>02 碧海启航</b><br>薄荷青绿 · 海洋光影 · 轻盈<br>群聊精华 / 每日学习日报</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/themes/theme-03.png" width="230" alt="03 紫霞烟岚"><br><b>03 紫霞烟岚</b><br>东方暮色 · 低饱和灰紫 · 柔和<br>AI 前沿资讯 / 模型发布</td>
+    <td align="center"><img src="docs/themes/theme-04.png" width="230" alt="04 禅意暖陶"><br><b>04 禅意暖陶</b><br>人文科技 · 暖色杂志 · 东方禅意<br>深度分析 / 商业洞察</td>
+  </tr>
+</table>
+
+> 预览图页尾的整理者署名、数据来源和勉励语均由 `python start.py daily` 生成时可选/可填。
 
 **微信语料本地分析工具链** —— 从微信 4.x 本地加密数据库到可复现的社群分析结论。
+
+**[新版双日报入口](SKILL.md)** 支持本地导出叠加、个人待办候选和匿名单群海报。打包用 python scripts/package_corpus.py --out 自选文件名.zip，加 --core 可省去海报。解压后将 wxbase.db 的绝对路径写入技能内 wxlocal/source.local.txt。主题需要完整包、Chrome 或 Edge、中文字体、NumPy 和 Pillow。两种包的 Markdown 都只需 Python 3.10+ 标准库。旧流程仅供内部核查。
 
 ```
 微信加密库 ──提key/解密──> 明文镜像 ──导出/建库──> wxbase.db ──建图/统计/证据卡──> LLM 判读 ──> 分析报告
@@ -17,6 +41,7 @@
 
 ## 目录
 
+- [四套海报主题](#四套海报主题)
 - [⚠️ 数据安全提醒（先读）](#️-数据安全提醒先读)
 - [🔒 安全使用提醒：先审计，再运行](#-安全使用提醒先审计再运行)
 - [它解决什么问题](#它解决什么问题)
