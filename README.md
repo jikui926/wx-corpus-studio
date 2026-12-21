@@ -1,4 +1,4 @@
-# wechat-corpus-toolkit-plus
+# wx-corpus-studio
 
 **[新版双日报入口](SKILL.md)** 支持本地导出叠加、个人待办候选和匿名单群海报。打包用 python scripts/package_corpus.py --out 自选文件名.zip，加 --core 可省去海报。解压后将 wxbase.db 的绝对路径写入技能内 wxlocal/source.local.txt。主题需要完整包、Chrome 或 Edge、中文字体、NumPy 和 Pillow。两种包的 Markdown 都只需 Python 3.10+ 标准库。旧流程仅供内部核查。
 
@@ -136,13 +136,13 @@ Windows 上 `python` 不在 PATH 时用 `py -3 start.py`。脚本只用标准库
 | LLM 判读层（可选） | 云端 API 或本地模型（Ollama/llama.cpp/vLLM 跑 Qwen 等）——敏感语料推荐本地模型，完全离线 |
 
 ```bash
-git clone https://github.com/Sonnet0524/wechat-corpus-toolkit.git
-cd wechat-corpus-toolkit
+git clone https://github.com/jikui926/wx-corpus-studio.git
+cd wx-corpus-studio
 python -m venv .venv
 .venv/Scripts/pip install -r requirements-windows.txt networkx matplotlib
 ```
 
-> ⚠️ **clone 到纯 ASCII 路径**（如 `D:\wechat-corpus-toolkit`）——脱离式守望的计划任务脚本不支持含中文的路径。
+> ⚠️ **clone 到纯 ASCII 路径**（如 `D:\wx-corpus-studio`）——脱离式守望的计划任务脚本不支持含中文的路径。
 >
 > 💡 非典型环境可零改动迁移：`WX_WEIXIN`（微信 exe 路径）、`WX_WECHAT_ROOT`（xwechat_files 根）、`WX_ACCOUNT`（多账号时指定账号）三个环境变量。
 

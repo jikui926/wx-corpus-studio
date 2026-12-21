@@ -4,7 +4,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 import argparse
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "wechat-corpus-toolkit-plus"
+NAME = "wx-corpus-studio"
 FILES = (
     "SKILL.md", "agents/openai.yaml", "message.py", "appmsg.py", "LICENSE", "extensions/wx-digest/LICENSE",
     "extensions/group-digest/LICENSE", "extensions/wx-digest/data/messages_sample.json",

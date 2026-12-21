@@ -1,5 +1,5 @@
 ---
-name: wechat-corpus-toolkit-plus
+name: wx-corpus-studio
 description: 从本地微信分析库与新增导出生成微信群聊日报、四套长图海报、个人日报和本人待办候选。也支持周报、群画像、人物证据卡和私聊互动分析，支持 wxbase.db、标准消息 JSON、chatlog-keeper 和已导出的 wxexport/2.1。适用于微信聊天记录的统计、追溯和分析。
 ---
 

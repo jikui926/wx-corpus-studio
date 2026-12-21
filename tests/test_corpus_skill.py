@@ -26,7 +26,7 @@ class Standalone(unittest.TestCase):
         with ZipFile(archive) as z:
             self.assertIsNone(z.testzip())
             z.extractall(self.root)
-        self.root /= "wechat-corpus-toolkit-plus"
+        self.root /= "wx-corpus-studio"
         self.db = self.root / "wxlocal/wxbase.db"
         self.exports = self.root / "wxlocal/exports21"
         self.exports.mkdir()

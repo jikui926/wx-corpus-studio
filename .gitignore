@@ -18,7 +18,7 @@ wechat_media/
 voice_cache.json
 
 
-# ── wechat-corpus-toolkit 运行时产物(任何真实数据不入库) ──
+# ── wx-corpus-studio 运行时产物(任何真实数据不入库) ──
 key_windows.txt
 key.txt
 all_keys.json

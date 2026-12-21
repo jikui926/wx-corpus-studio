@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""wechat-corpus-toolkit-plus 首次启动入口与环境自检。
+"""wx-corpus-studio 首次启动入口与环境自检。
 
 第一次运行（推荐）:
     python start.py
@@ -490,7 +490,7 @@ def print_environment() -> None:
 
 
 def print_status(check_only: bool = False) -> None:
-    print("== wechat-corpus-toolkit-plus ==")
+    print("== wx-corpus-studio ==")
     where = "项目 .venv" if in_project_venv() else "系统 Python（未使用项目 .venv）"
     print("Python    : %s（%s）" % (sys.version.split()[0], where))
     print_environment()
