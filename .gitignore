@@ -41,4 +41,5 @@ __pycache__/
 wxlocal/source.local.txt
 wxlocal/tasks.local.json
 wxlocal/first_run.json
+wxlocal/prefs.json
 .workbuddy-ai/

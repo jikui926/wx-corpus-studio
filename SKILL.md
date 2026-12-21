@@ -9,6 +9,8 @@ description: 从本地微信分析库与新增导出生成微信群聊日报、�
 
 ## 双日报与新导出（优先）
 
+生成带海报的群日报前，先向用户确认海报主题（01 深海领航 / 02 碧海启航 / 03 紫霞烟岚 / 04 禅意暖陶）和页尾整理者署名；可直接运行 `python start.py daily` 交互向导让用户选择，选择会记住到 wxlocal/prefs.json。页尾署名用 `--compiled-by` 传入（空字符串表示不加署名）。
+
 先用下方 CLI list-groups 核对入库群的精确标识。新群也可按授权的 wx_标识.json 文件名去掉 wx_ 和 .json。只处理用户指定的群。以下命令在技能目录执行，默认北京时间今天，省略 --theme 只生成 Markdown。
 
     python -X utf8 extensions/wx-digest/engine/brief.py group --group 标识 --date YYYY-MM-DD --theme 01 --out 本地私有目录

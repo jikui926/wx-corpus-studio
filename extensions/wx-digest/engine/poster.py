@@ -78,6 +78,7 @@ def pick_motto(day, group):
 def make_signoff(evidence, day, compiled_by=None, motto=None, motto_by=None, source_label=None):
     """Build the poster's page-bottom block: compiler, data source and an encouraging quote.
 
+    ``compiled_by=None`` uses the default credit; ``compiled_by=''`` omits the compiler line.
     ``motto=None`` picks a built-in quote by date+group; ``motto=''`` disables the quote.
     """
     label = evidence.get('group_label') or evidence['group']
@@ -88,7 +89,12 @@ def make_signoff(evidence, day, compiled_by=None, motto=None, motto_by=None, sou
         m, b = pick_motto(day, evidence['group'])
     else:
         m, b = str(motto).strip(), str(motto_by or '').strip()
-    signoff = {'compiled_by': (compiled_by or '').strip() or DEFAULT_COMPILED_BY, 'source': source}
+    if compiled_by is None:
+        compiled_by = DEFAULT_COMPILED_BY
+    compiled = str(compiled_by).strip()
+    signoff = {'source': source}
+    if compiled:
+        signoff['compiled_by'] = compiled
     if m:
         signoff['motto'] = m
         if b:

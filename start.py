@@ -11,6 +11,7 @@
   3. 检测浏览器与中文字体（海报需要，只提示不自动装）
   4. 首次运行时询问两件事：是否用 key 解密微信库、是否创建 wxlocal/source.local.txt
   5. 之后运行不再询问，直接显示状态；也可透传命令:
+       python start.py daily                                  # 交互式生成日报（选主题、填署名）
        python start.py brief group --group <群标识> --date 2026-12-07 --theme 01 --out 输出目录
 
 选项:
@@ -24,6 +25,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -34,6 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
 FIRST_RUN = ROOT / "wxlocal" / "first_run.json"
+PREFS = ROOT / "wxlocal" / "prefs.json"
 POINTER = ROOT / "wxlocal" / "source.local.txt"
 KEY_FILE = ROOT / "key_windows.txt"
 DECRYPTED = ROOT / "decrypted"
@@ -49,6 +52,13 @@ COMMANDS = {
     "bootstrap": "wxlocal/bootstrap.py",
     "package": "scripts/package_corpus.py",
 }
+
+THEME_CHOICES = [
+    ("01", "深海领航", "深海青金、航海探索、沉稳（阶段成果/重要分享）"),
+    ("02", "碧海启航", "薄荷青绿、海洋光影、轻盈（群聊精华/每日学习日报）"),
+    ("03", "紫霞烟岚", "东方暮色、低饱和灰紫、柔和（AI 前沿资讯/模型发布）"),
+    ("04", "禅意暖陶", "人文科技、暖色杂志、东方禅意（深度分析/商业洞察）"),
+]
 
 for _stream in (sys.stdout, sys.stderr):
     try:
@@ -329,6 +339,143 @@ def first_run_wizard(auto: bool | None) -> None:
     print("✓ 首次引导完成，后续运行不再询问。")
 
 
+def load_prefs() -> dict:
+    try:
+        data = json.loads(PREFS.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_prefs(data: dict) -> None:
+    PREFS.parent.mkdir(parents=True, exist_ok=True)
+    PREFS.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def ask_text(question: str, default: str, auto: bool | None) -> str:
+    if auto is not None:
+        return default
+    try:
+        ans = input(f"{question}（默认 {default}）: ").strip()
+    except EOFError:
+        return default
+    return ans or default
+
+
+def ask_yes(question: str, default: bool, auto: bool | None) -> bool:
+    """daily 向导专用：非 tty（管道/脚本）也读取输入，EOF 时回退默认值。"""
+    if auto is not None:
+        return auto
+    hint = "[Y/n]" if default else "[y/N]"
+    try:
+        ans = input(f"{question} {hint} ").strip().lower()
+    except EOFError:
+        return default
+    if not ans:
+        return default
+    return ans in ("y", "yes", "是", "1", "好", "可以")
+
+
+def normalize_theme(value: str) -> str | None:
+    v = str(value or "").strip()
+    if v in ("0", "不生成", "不生成海报", "md", "markdown", "无"):
+        return "0"
+    for no, name, _ in THEME_CHOICES:
+        if v in (no, str(int(no)), name):
+            return no
+    return None
+
+
+def list_groups_from_db() -> list[tuple[str, int, str]]:
+    p = db_path()
+    if not p:
+        return []
+    try:
+        con = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)
+        try:
+            return con.execute(
+                "SELECT chat_raw, COUNT(*), MAX(ts_iso) FROM wx_messages "
+                "WHERE chat_type='group' GROUP BY chat_raw ORDER BY COUNT(*) DESC"
+            ).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
+def daily_wizard(auto: bool | None) -> int:
+    """交互式生成群日报：选群、日期、海报主题、页尾整理者署名。"""
+    print("\n—— 生成日报 ——")
+    groups = list_groups_from_db()
+    if not groups:
+        print("✗ 数据库里没有群消息，先导出并建库。")
+        return 2
+    if len(groups) == 1:
+        room, n, latest = groups[0]
+        print("群: %s（%s 条，最新 %s）" % (room, n, latest))
+    else:
+        for i, (room, n, latest) in enumerate(groups, 1):
+            print("  %d. %s（%s 条，最新 %s）" % (i, room, n, latest))
+        sel = ask_text("选择群编号", "1", auto)
+        try:
+            idx = int(sel)
+        except ValueError:
+            print("✗ 群编号无效: %s" % sel)
+            return 2
+        if not 1 <= idx <= len(groups):
+            print("✗ 群编号超出范围: %s" % sel)
+            return 2
+        room, n, latest = groups[idx - 1]
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    date = ask_text("日期 YYYY-MM-DD", today, auto)
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        print("✗ 日期格式应为 YYYY-MM-DD: %s" % date)
+        return 2
+
+    print("可选主题（颜色和风格）:")
+    for no, name, desc in THEME_CHOICES:
+        print("  %s %s  %s" % (no, name, desc))
+    print("   0 不生成海报（只出 Markdown）")
+    prefs = load_prefs()
+    default_theme = prefs.get("theme") or "02"
+    theme_raw = ask_text("选择主题编号或名称", default_theme, auto)
+    theme = normalize_theme(theme_raw)
+    if theme is None:
+        print("✗ 主题无法识别: %s" % theme_raw)
+        return 2
+
+    if ask_yes("海报页尾加整理者署名吗？", True, auto):
+        default_by = prefs.get("compiled_by") or "群聊整理"
+        compiled_by = ask_text("整理者署名", default_by, auto)
+    else:
+        compiled_by = ""
+
+    save_prefs({"theme": theme, "compiled_by": compiled_by})
+    out = ROOT / "wxlocal" / "reports"
+    cmd = [
+        sys.executable, "-X", "utf8",
+        str(ROOT / "extensions" / "wx-digest" / "engine" / "brief.py"),
+        "group", "--group", room, "--date", date, "--out", str(out),
+        "--compiled-by", compiled_by,
+    ]
+    p = db_path()
+    if p:
+        cmd += ["--db", str(p)]
+    if theme != "0":
+        cmd += ["--theme", theme]
+    print("… 生成中：主题=%s，整理者=%s" % (
+        "不生成海报" if theme == "0" else theme + " " + dict((n, nm) for n, nm, _ in THEME_CHOICES)[theme],
+        compiled_by or "（不加署名）",
+    ))
+    rc = subprocess.run(cmd, cwd=str(ROOT)).returncode
+    if rc == 0:
+        print("✓ 完成，输出在: %s" % out)
+    else:
+        print("✗ 生成失败（退出码 %d）" % rc)
+    return rc
+
+
 def print_environment() -> None:
     missing = missing_modules()
     total = len(required_specs())
@@ -370,6 +517,7 @@ def print_status(check_only: bool = False) -> None:
 
     if not check_only:
         print("\n常用命令:")
+        print("  python start.py daily                                   # 交互式生成日报（选主题、填署名）")
         print("  python start.py brief group --group <群标识> --date 2026-12-07 --theme 01 --out 输出目录")
         print("  python start.py cli list-groups")
         print("  python start.py dossier --db wxlocal/wxbase.db --group <群标识>")
@@ -423,6 +571,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if rest:
+        if rest[0] == "daily":
+            return daily_wizard(auto)
         script = resolve_command(rest[0])
         if script is None:
             print("✗ 未知命令: %s" % rest[0])

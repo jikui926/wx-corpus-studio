@@ -115,9 +115,12 @@ python start.py
 第一次运行会自动完成：创建 `.venv` → 检查并安装缺失依赖（已装跳过）→ 检测浏览器与中文字体（只提示，不自动装）→ 询问两件事：是否用 key 解密微信库、是否创建 `wxlocal/source.local.txt`。完成后不再询问；之后直接 `python start.py` 看状态，或透传命令：
 
 ```bash
+python start.py daily     # 交互式生成日报：选群、日期、海报主题（颜色风格）、页尾整理者署名
 python start.py brief group --group <群标识> --date 2026-12-07 --theme 01 --out 输出目录
 python start.py --check   # 只检测环境，不安装、不询问
 ```
+
+`daily` 会列出四套海报主题：01 深海领航、02 碧海启航、03 紫霞烟岚、04 禅意暖陶（选 0 只出 Markdown），并询问是否在页尾加整理者署名；选择会记在 `wxlocal/prefs.json`，下次作为默认值。
 
 Windows 上 `python` 不在 PATH 时用 `py -3 start.py`。脚本只用标准库，Python 3.10+ 即可。
 
