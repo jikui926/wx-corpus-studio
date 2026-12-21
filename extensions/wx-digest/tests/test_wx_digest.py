@@ -436,8 +436,67 @@ class ReportAndCliTests(unittest.TestCase):
         self.assertIn('摘录草稿', md)
         self.assertIn('来源原文', md)
 
+    def test_local_pointer_no_data_and_partial_range(self):
+        config = Path(self.tmp.name) / 'wxlocal'
+        config.mkdir()
+        pointer = config / 'source.local.txt'
+        pointer.write_text(self.db, encoding='utf8')
+        dest = Path(self.out) / 'partial.md'
+        with mock.patch.object(cli, 'REPO_ROOT', Path(self.tmp.name)):
+            code, _, err = self._run(['date', '2026-12-21', '--out', str(dest)])
+            self.assertEqual(code, 3)
+            self.assertIn('超出范围', err)
+            self.assertFalse(dest.exists())
+            code, _, err = self._run(['week', '--start', '2026-12-19', '--end', '2026-12-23',
+                                      '--out', str(dest)])
+            self.assertEqual(code, 0, err)
+            self.assertIn('覆盖提醒', dest.read_text(encoding='utf8'))
+            pointer.write_text('relative.db', encoding='utf8')
+            self.assertEqual(self._run(['list-groups'])[0], 2)
+            self.assertEqual(self._run(['list-groups', '--db', self.db])[0], 0)
+
+    def test_private_row_does_not_leak_when_slug_is_shared(self):
+        with sqlite3.connect(self.db) as con:
+            con.execute("UPDATE wx_messages SET chat_raw='demo_group_alpha' WHERE chat_type='private'")
+        con.close()
+        ev = corpus.from_db(self.db, 'demo_group_alpha', '2026-12-19')
+        self.assertEqual(len(ev['messages']), 3)
+        self.assertTrue(all('私聊一句测试' not in m['text'] for m in ev['messages']))
+
+    def test_default_is_local_even_with_key(self):
+        with mock.patch.object(llm, 'chat') as chat:
+            code, _, err = self._run(['date', '2026-12-19', '--db', self.db, '--out', self.out],
+                                     env={'WX_DIGEST_API_KEY': 'test-key'})
+            self.assertEqual(code, 0, err)
+            chat.assert_not_called()
+
+    def test_keeper_time_strings(self):
+        for stamp in ('1797638400', '1797638400.0', '1797638400000'):
+            self.assertEqual(corpus.parse_time(stamp), corpus.parse_time(1797638400))
+        self.assertEqual(corpus.parse_time('2026-12-19').hour, 0)
+
+    def test_batch_keeps_original_offsets_and_reads_once(self):
+        path = Path(self.tmp.name) / 'rows.json'
+        rows = [dict(ts=1797638400, chat_room=name, is_group_chat=name != 'dm',
+                     sender='A', content='hello') for name in ['one', 'dm', 'two', 'one']]
+        path.write_text(json.dumps(rows), encoding='utf8')
+        day = corpus.parse_time(rows[0]['ts']).date()
+        with mock.patch.object(corpus, '_load_json_rows', wraps=corpus._load_json_rows) as load:
+            batch = corpus.json_batch(path, day, day, False, lambda gs: [g['group'] for g in gs])
+            load.assert_called_once_with(path)
+        self.assertEqual([[m['id'] for m in ev['messages']] for ev in batch],
+                         [['ck:0', 'ck:3'], ['ck:2']])
+        for ev in batch:
+            self.assertEqual(ev, corpus.from_json(path, ev['group'], day))
+
+    def test_refuses_source_as_output(self):
+        before = Path(self.db).read_bytes()
+        code, _, _ = self._run(['date', '2026-12-19', '--db', self.db, '--out', self.db])
+        self.assertEqual(code, 2)
+        self.assertEqual(before, Path(self.db).read_bytes())
+
     def test_auto_degrade_without_key(self):
-        code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--out', self.out])
+        code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--ai', '--out', self.out])
         self.assertEqual(code, 0)
         self.assertIn('自动降级', err)
         md = next(Path(self.out).glob('*.md')).read_text(encoding='utf-8')
@@ -446,7 +505,7 @@ class ReportAndCliTests(unittest.TestCase):
     def test_llm_mode_with_fake_model(self):
         with mock.patch.object(llm, 'chat',
                                side_effect=lambda prompt, max_tokens=800, config=None: fake_llm(prompt, max_tokens)):
-            code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--out', self.out],
+            code, out, err = self._run(['date', '2026-12-19', '--db', self.db, '--ai', '--out', self.out],
                                        env={'WX_DIGEST_API_KEY': 'test-key'})
         self.assertEqual(code, 0, err)
         md = next(Path(self.out).glob('*.md')).read_text(encoding='utf-8')

@@ -11,7 +11,7 @@ description: 从本人授权的 wxbase.db（wechat-corpus-toolkit 分析库）�
 
 - 数据源三选一：`wxbase.db`（默认 `<仓库>/wxlocal/wxbase.db`，只读打开）、chatlog-keeper 导出的 JSON、标准消息 JSON（格式见 `data/messages_sample.json`）。
 - 只读本人授权的数据；不读取密钥、不重新提取密钥、不修改微信库。不要把加密微信库直接传给本工具。
-- 未配置模型时不会发起任何网络请求。配置模型后，发给模型的是所选日期范围内群消息的文本（含发言人昵称），不含密钥与媒体解密字段；敏感语料请改用本地模型或 `--no-ai`。
+- 未配置模型时不会发起任何网络请求。经用户明确授权后传入 --ai 才调用配置的模型，发给模型的是所选日期范围内群消息的文本（含发言人昵称），不含密钥与媒体解密字段；敏感语料请改用本地模型或 `--no-ai`。
 - 工作群语料（含真实同事姓名与内部事务）外发前必须先脱敏。
 
 ## 执行
@@ -19,7 +19,7 @@ description: 从本人授权的 wxbase.db（wechat-corpus-toolkit 分析库）�
 1. 确认数据源与日期：`python "$SKILL_DIR/engine/cli.py" list-groups --db "分析库"`（或 `--messages "导出.json"`），确认群名与可用时间范围。群名不唯一时让用户指定完整名称或 slug，不能猜。
 2. 生成日报：`python "$SKILL_DIR/engine/cli.py" date YYYY-MM-DD --db "分析库" --out "私有目录"`。
    也支持 `today` / `yesterday` / `week [--start --end]`。
-3. 只出摘录草稿（不调用模型）：加 `--no-ai`。没有配置 Key 时也会自动降级为摘录草稿并给出提示。
+3. 默认只出摘录草稿，兼容 --no-ai。显式使用 --ai 但未配置模型时会降级并提示。
 4. 只要部分群：`--groups "群A,群B"`；需要包含私聊：`--include-direct`。
 5. 要单群海报长图：仅单日日报可加 `--poster`（可选 `--poster-dir`、`--theme auto|01-04|中文名`），由同仓库 `extensions/group-digest` 子进程校验并渲染，默认输出到报告同级的 `posters/<群 slug>/`。4 套主题可用 `themes` 子命令查看：01 深海领航 / 02 碧海启航 / 03 紫霞烟岚 / 04 禅意暖陶。`week` 不能加 `--poster`；chatlog-keeper JSON 不支持 `--poster`。海报失败会以退出码 2 结束，不要当作成功。
    页尾署名可用 `--compiled-by "整理人"`（或 `.env` 的 `WX_DIGEST_COMPILED_BY`）、`--source-label`、`--motto "名言"`、`--motto-by "出处"` 设置；不传时自动生成来源行，并按日期+群从内置名句里选一句。用户没要求署名时保留默认即可，不要编造整理人。

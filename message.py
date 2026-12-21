@@ -5,7 +5,6 @@ import html
 import re
 import xml.etree.ElementTree as ET
 
-import db
 
 MSG_TYPES = {
     "1": "文本", "3": "图片", "34": "语音", "42": "名片",
@@ -268,6 +267,7 @@ def detect_my_sender_id(db_path: str) -> int | None:
     that shows up most consistently across tables, not necessarily all tables
     (some chats may be receive-only).
     """
+    import db
     tables_raw = db.query_raw(
         db_path, "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'Msg_%';"
     )
@@ -311,6 +311,7 @@ def get_my_sender_id() -> int | None:
     global _my_sender_id_cache, _my_sender_id_detected
     if _my_sender_id_detected:
         return _my_sender_id_cache
+    import db
     dbs = db.get_message_dbs()
     if dbs:
         _my_sender_id_cache = detect_my_sender_id(dbs[0])

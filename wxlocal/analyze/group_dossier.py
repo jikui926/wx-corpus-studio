@@ -49,7 +49,7 @@ def pick_groups(db, min_days, top):
 def analyze(db, g, display, members):
     rows = db.execute(
         "SELECT ts_iso, ts_ms, sender_full, text, is_me, quote_svrid, at_users "
-        "FROM wx_messages WHERE chat_raw=? ORDER BY ts_ms, sq", (g,)).fetchall()
+        f"FROM wx_messages WHERE chat_raw=? AND {GRP} ORDER BY ts_ms, sq", (g,)).fetchall()
     if not rows:
         return None
     n = len(rows)

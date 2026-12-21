@@ -11,13 +11,13 @@
   wx_membership  成员全量表（F4: 沉默者分母, 含从未发言者; chat_type 区分群/私聊）
 
 会话类型: chat_type = group(群, 分母=全体成员) | private(私聊, 分母=对手方1人)。
-既有库通过 migrate() 自动 ALTER 补列; --rebuild 则整库重建。
+既有库通过 migrate() 自动 ALTER 补列; --rebuild 则重建六张表。
 默认幂等: 先清空数据表再重灌(重复运行不会翻倍); --append 保留旧行(特殊场景)。
 
 用法
 ----
-  python wxlocal/build_db21.py              # 幂等重灌（默认，安全）
-  python wxlocal/build_db21.py --rebuild    # 删库重建（最彻底）
+  python wxlocal/build_db21.py              # 幂等重灌（会覆盖六表，先备份）
+  python wxlocal/build_db21.py --rebuild    # 重建六张表
   python wxlocal/build_db21.py --append      # 保留旧行（特殊场景，会翻倍，慎用）
 
 ⚠ 以前这个脚本**没有 argparse**：`--help` / 任何拼错的参数都会被当成"正常运行"，
@@ -25,6 +25,7 @@
 未知参数报错退出、不改库；`-h/--help` 只打印帮助。
 """
 import argparse
+from contextlib import closing
 import os, sys, json, sqlite3, hashlib, re, glob
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,7 +55,6 @@ CREATE INDEX IF NOT EXISTS idx_wx_ts ON wx_messages(ts);
 CREATE INDEX IF NOT EXISTS idx_wx_chat ON wx_messages(chat_raw);
 CREATE INDEX IF NOT EXISTS idx_wx_sid ON wx_messages(sid);
 CREATE INDEX IF NOT EXISTS idx_wx_qsvrid ON wx_messages(quote_svrid);
-CREATE INDEX IF NOT EXISTS idx_wx_chattype ON wx_messages(chat_type);
 CREATE INDEX IF NOT EXISTS idx_wx_chat_ts ON wx_messages(chat_raw, ts_ms);
 CREATE INDEX IF NOT EXISTS idx_wx_chat_sender ON wx_messages(chat_raw, sender_wxid);
 CREATE INDEX IF NOT EXISTS idx_wx_qby ON wx_messages(quote_by);
@@ -112,10 +112,7 @@ def migrate(con):
         if col not in cols:
             con.execute(f"ALTER TABLE {tbl} ADD COLUMN {col} {decl}")
             added.append(f"{tbl}.{col}")
-    try:
-        con.execute("CREATE INDEX IF NOT EXISTS idx_wx_chattype ON wx_messages(chat_type)")
-    except sqlite3.Error:
-        pass
+    con.execute("CREATE INDEX IF NOT EXISTS idx_wx_chattype ON wx_messages(chat_type)")
     return added
 
 
@@ -139,19 +136,39 @@ def strip_sender_prefix(text: str, swx: str) -> str:
     return text
 
 
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
 def load_exports():
     files = sorted(glob.glob(os.path.join(OUT_DIR, "wx_*.json")))
-    cards = json.load(open(os.path.join(OUT_DIR, "cards.json"), encoding="utf-8"))
-    memb = json.load(open(os.path.join(OUT_DIR, "membership.json"), encoding="utf-8"))
+    cards = read_json(os.path.join(OUT_DIR, "cards.json"))
+    memb = read_json(os.path.join(OUT_DIR, "membership.json"))
     return files, cards, memb
 
 
 def main(rebuild=False, append=False):
-    if rebuild and os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
-    con = sqlite3.connect(DB_PATH)
-    con.executescript(SQL_SCHEMA)
-    con.execute("PRAGMA journal_mode=WAL")
+    files, cards, memb = load_exports()
+    if not files:
+        raise ValueError("没有 wx_*.json，已取消建库")
+    # executescript 会隐式提交之前的事务，因此 BEGIN 必须与建表语句一起执行。
+    reset = ""
+    if rebuild:
+        reset = "".join(f"DROP TABLE IF EXISTS {name};" for name in TABLES)
+    with closing(sqlite3.connect(DB_PATH)) as con, con:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.executescript("BEGIN IMMEDIATE;" + reset + SQL_SCHEMA)
+        stats = populate(con, files, cards, memb, append)
+    print(json.dumps(stats, ensure_ascii=False, indent=2))
+    print(f"\\n库: {DB_PATH}")
+
+
+TABLES = ("wx_messages", "wx_coref", "wx_edges", "wx_profile_features",
+          "wx_verify", "wx_membership")
+
+
+def populate(con, files, cards, memb, append):
     mig = migrate(con)
     if mig:
         print(f"  库迁移: 新增列 {', '.join(mig)}", flush=True)
@@ -159,13 +176,9 @@ def main(rebuild=False, append=False):
         # 默认: 先清空数据表再重灌(幂等)。build_db21 每次都读**全部**导出文件,
         # 追加会让重复运行静默翻倍, 故默认必须清。
         # --append 仅供特殊场景(如手工补灌单批)。
-        for _t in ("wx_messages", "wx_coref", "wx_edges", "wx_profile_features",
-                   "wx_verify", "wx_membership"):
-            con.execute(f"DELETE FROM {_t}")
-        con.commit()
-        print("  已清空数据表(幂等重灌; --append 保留旧行)", flush=True)
+        for table in TABLES:
+            con.execute(f"DELETE FROM {table}")
 
-    files, cards, memb = load_exports()
     # 归一化 key: 统一剥 wx_ 前缀（collect 的 key 带前缀，库内 chat_raw 不带）
     def norm(k):
         return k[3:] if k.startswith("wx_") else k
@@ -175,8 +188,12 @@ def main(rebuild=False, append=False):
     for f in files:
         base = os.path.splitext(os.path.basename(f))[0]
         slug = base.replace("wx_", "", 1)
-        d = json.load(open(f, encoding="utf-8"))
-        for c in d.get("chats", []):
+        d = read_json(f)
+        if not isinstance(d.get("chats"), list):
+            raise ValueError(f"导出文件缺少 chats 列表: {base}")
+        for c in d["chats"]:
+            if not isinstance(c.get("messages"), list):
+                raise ValueError(f"会话缺少 messages 列表: {base}")
             roster = c.get("participants") or {}
             # 会话类型: 显式 kind 优先, 否则按 wxid 判定
             ctype = c.get("kind") or ("group" if str(c.get("wxid", "")).endswith("@chatroom")
@@ -208,6 +225,9 @@ def main(rebuild=False, append=False):
                     ))
         print(f"  {slug}: chats入库完成", flush=True)
 
+    if not n_msg:
+        raise ValueError("导出中没有消息，已取消写入")
+
     # ── coref 种子: 群名片 ──
     n_card = 0
     for slug, info in cards.items():
@@ -230,16 +250,11 @@ def main(rebuild=False, append=False):
     # ── membership 入库 + spoke 标记 ──
     # 身份别名: 本人多账号(个人微信主号 + 企业微信@openim互通号)——孪生行不进分母,
     # 记入 wx_coref 作为身份证据(person=我)
-    me_alias = set()
-    me_primary = None
     idfile = os.path.join(HERE, "identities.json")
-    if os.path.exists(idfile):
-        try:
-            lst = json.load(open(idfile, encoding="utf-8")).get("me", [])
-            me_primary = lst[0] if lst else None   # 首位为主号(与 export21._me_wxids 约定一致)
-            me_alias = set(lst)
-        except Exception:
-            pass
+    identities = read_json(idfile) if os.path.exists(idfile) else {}
+    accounts = identities.get("me", [])
+    me_primary = accounts[0] if accounts else None
+    me_alias = set(accounts)
     me_alias.discard("")            # 空串不作为判定条件
     n_mem = 0
     for slug, info in memb.items():
@@ -265,17 +280,10 @@ def main(rebuild=False, append=False):
                 (slug, info.get("display", ""), wx, mm["name"], mtype,
                  1 if wx in spoke_wxids else 0,
                  cards_map.get(wx)))
-    con.commit()
 
     # ── 人工确认的别名归并(v6.2): identities.json aliases ──
     # 别名wxid → 主号wxid: sender_wxid 改写 + sender_full 统一为主号的消息主名 + 孪生成员行去重
-    idfile = os.path.join(HERE, "identities.json")
-    alias_map = {}
-    if os.path.exists(idfile):
-        try:
-            alias_map = json.load(open(idfile, encoding="utf-8")).get("aliases", {}) or {}
-        except Exception:
-            alias_map = {}
+    alias_map = identities.get("aliases", {}) or {}
     n_alias = 0
     for awx, mwx in alias_map.items():
         # 主号在该群的消息主名(全库取最常见的)
@@ -376,7 +384,6 @@ def main(rebuild=False, append=False):
                     "VALUES(?,?,?,?,?,?,?)",
                     (src_name, dst_name, "at", 1, chat, ts_iso, ts_iso))
             n_edges += 1
-    con.commit()
 
     # ── 汇总 ──
     by_type = {}
@@ -398,9 +405,7 @@ def main(rebuild=False, append=False):
             "SELECT COUNT(*) FROM wx_messages WHERE sender_wxid != '' "
             "AND text LIKE sender_wxid || ':%'").fetchone()[0],
     }
-    con.close()
-    print(json.dumps(stats, ensure_ascii=False, indent=2))
-    print(f"\n库: {DB_PATH}")
+    return stats
 
 
 def build_argparser():
@@ -408,11 +413,11 @@ def build_argparser():
     ap = argparse.ArgumentParser(
         prog="build_db21.py",
         description="wxexport/2.1 exports → 本地 wxbase.db（六表）。默认幂等重灌。",
-        epilog="默认(无参数)会先清空六张数据表再重灌；--rebuild 连库文件一起重建。",
+        epilog="默认(无参数)会先清空六张数据表再重灌；--rebuild 重建六张表。",
     )
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--rebuild", action="store_true",
-                   help="删除 wxbase.db 后整库重建（最彻底；会丢失库内手工数据）")
+                   help="事务内重建六张表（最彻底；会丢失库内手工数据）")
     g.add_argument("--append", action="store_true",
                    help="保留旧行不清理（特殊场景；重复运行会让条数翻倍，慎用）")
     return ap

@@ -1,5 +1,12 @@
+# 核心：数据准备（提 key / 解密）与 MCP 服务
 mcp[cli]>=1.0,<2
 frida==17.2.17; python_version < "3.11"
 frida>=17,<18; python_version >= "3.11"
 pycryptodome
 zstandard
+
+# 分析与海报（圈层图 / 群关系图 / 日报长图海报）
+networkx
+matplotlib
+numpy>=1.24,<3
+Pillow>=10,<14

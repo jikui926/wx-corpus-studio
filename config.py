@@ -242,11 +242,22 @@ def find_weixin_exe():
     return None, tried
 
 
+def _weixin_install_dir():
+    """微信主程序所在目录（缓存一次，避免重复限深搜索）。"""
+    if "_weixin_dir_cache" not in globals():
+        try:
+            exe = find_weixin_exe()[0]
+        except Exception:
+            exe = None
+        globals()["_weixin_dir_cache"] = os.path.dirname(os.path.abspath(exe)) if exe else None
+    return globals()["_weixin_dir_cache"]
+
+
 def data_roots():
     """候选的 ``xwechat_files`` 根目录（**存在才算**，去重）。
 
-    覆盖：环境变量、用户文档目录、用户主目录、各盘根，以及 macOS 容器目录。
-    微信允许把存储位置改到别的盘，所以这里枚举而不是写死。
+    覆盖：环境变量、用户文档目录、用户主目录、各盘根、微信安装目录旁边，以及 macOS 容器目录。
+    微信允许把存储位置改到别的盘/自定义目录，所以这里枚举而不是写死。
     """
     out: list[str] = []
 
@@ -272,6 +283,12 @@ def data_roots():
             "~/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files"))
     add(os.path.join(home, "Documents", "xwechat_files"))
     add(os.path.join(home, "xwechat_files"))
+    # 微信装在自定义目录时，数据目录通常在安装目录或其上级目录旁边
+    # 例如 D:\Apps\Weixin\Weixin.exe -> D:\Apps\xwechat_files
+    exe_dir = _weixin_install_dir()
+    if exe_dir:
+        add(os.path.join(exe_dir, "xwechat_files"))
+        add(os.path.join(os.path.dirname(exe_dir), "xwechat_files"))
     for d in _drives():
         add(os.path.join(d, "xwechat_files"))
         add(os.path.join(d, "Documents", "xwechat_files"))

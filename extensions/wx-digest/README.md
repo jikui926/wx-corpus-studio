@@ -1,5 +1,8 @@
 # wx-digest：微信群聊日报 / 周报（带来源 ID）
 
+本地配置可在技能根目录的 wxlocal/source.local.txt 写一行本机 wxbase.db 的绝对路径。仅日报 CLI 使用，显式 --db 或 --messages 优先。此文件不打包。没有匹配记录时退出码为 3，不生成文件。区间超出消息首末日期时会提示，消息时间范围不能代替同步成功凭证。其他分析命令仍需指定数据库或使用独立工作副本。
+
+
 `wx-digest` 是 `wechat-corpus-toolkit` 的一个扩展：读取本机 `wxbase.db`（或 chatlog-keeper / 标准消息 JSON），按北京时间日期生成**多群**日报与周报，输出 Markdown；单日日报加 `--poster` 还能调同仓库的 `extensions/group-digest` 出单群长图 PNG。每条要点都带消息来源 ID，可回到原文核对。
 
 它吸收了 `wxsummary` 的用法（today / yesterday / date / week、多群并发总结 + 跨群总览、`--no-ai`），并补上三件事：直接读 `wxbase.db` 不再依赖 chatlog-keeper 私有接口、分段摘要替代 12,000 字符截断、来源 ID 与引语校验。
@@ -8,7 +11,7 @@
 
 - **只用标准库**：无需安装任何依赖；模型调用走 OpenAI 兼容接口（urllib）。
 - **只读数据库**：`mode=ro` + `PRAGMA query_only=ON`，不会写库。
-- **默认不调模型**：没配 Key 或加 `--no-ai` 时输出「摘录草稿」，明确标注不是 AI 归纳。
+- **默认不调模型**：默认或加 `--no-ai` 时输出「摘录草稿」，明确标注不是 AI 归纳。
 - **不丢消息**：长会话按字符预算分段 map-reduce；单条超长消息带“已截断”标记。
 - **可追溯**：要点必须带 `source_ids`，引语必须逐字存在于原消息，否则丢弃并记入“生成提示”。
 - **来源 ID 稳定**：`wxbase.db` 优先用 `sid`（server_id）生成 `db:sid:<sid>`，缺失或重复时退回 `db:<rowid>`。
@@ -24,7 +27,7 @@
 # 看有哪些群
 python extensions\wx-digest\engine\cli.py list-groups --db wxlocal\wxbase.db
 
-# 今天的日报（未配置 Key 自动降级为摘录草稿）
+# 今天的日报（默认摘录草稿）
 python extensions\wx-digest\engine\cli.py today --db wxlocal\wxbase.db
 
 # 指定日期 + 只出摘录草稿
@@ -53,6 +56,8 @@ python extensions\wx-digest\engine\cli.py date 2026-12-19 --messages extensions\
 ```
 
 ## 配置模型（可选）
+
+配置后仍默认离线。经授权显式传入 --ai 才会将选定消息和昵称提交给模型。
 
 在仓库根目录 `.env` 或环境变量里设置（环境变量优先，`.env` 不覆盖已有变量）：
 
@@ -130,7 +135,7 @@ WX_DIGEST_RETRIES=2
 python -m unittest discover -s extensions\wx-digest\tests -v
 ```
 
-40 个用例覆盖：日期边界（北京时间）、周区间、私聊过滤与显示名、三种数据源、来源 ID 的 sid 优先与 rowid 兜底、只读库不被修改、分段不丢消息、未知来源 ID 与伪造引语被拒、模型返回垃圾时降级、CLI 退出码、无 Key 自动降级、`--out` 目录/文件、海报 review 转换（ID 映射、逐字引语、伪造引语替换、统计/来源不动）、页尾署名（默认/覆盖/环境变量/关闭名言）、`--poster` 的分支与失败退出码、`themes` 列表（不真的开浏览器）。全部用假数据和假模型，不联网、不碰真实聊天记录。真实海报渲染另做过本机实测（见仓库文档）。
+测试覆盖：日期边界（北京时间）、周区间、私聊过滤与显示名、三种数据源、来源 ID 的 sid 优先与 rowid 兜底、只读库不被修改、分段不丢消息、未知来源 ID 与伪造引语被拒、模型返回垃圾时降级、CLI 退出码、无 Key 自动降级、`--out` 目录/文件、海报 review 转换（ID 映射、逐字引语、伪造引语替换、统计/来源不动）、页尾署名（默认/覆盖/环境变量/关闭名言）、`--poster` 的分支与失败退出码、`themes` 列表（不真的开浏览器）。全部用假数据和假模型，不联网、不碰真实聊天记录。真实海报渲染另做过本机实测（见仓库文档）。
 
 ## 目录结构
 

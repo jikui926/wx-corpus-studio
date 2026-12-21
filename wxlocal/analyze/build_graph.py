@@ -18,6 +18,7 @@
   python build_graph.py                 # 全库
   python build_graph.py --groups demo_group_alpha,demo_group_zeta   # 只算指定群(调试)
 """
+import argparse
 import os, sys, json, sqlite3, re
 from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -168,10 +169,10 @@ def build_features(db, wx2name):
 
 
 def main():
-    args = sys.argv[1:]
-    groups = None
-    if '--groups' in args:
-        groups = [g.strip() for g in args[args.index('--groups') + 1].split(',')]
+    parser = argparse.ArgumentParser(description="重算关系与人物特征，会写入 wxbase.db")
+    parser.add_argument("--groups", help="仅计算指定群的边，仍会替换原有全部回复和共现边")
+    args = parser.parse_args()
+    groups = [g.strip() for g in args.groups.split(',')] if args.groups else None
     db = connect()
     wx2name = person_map(db)
     print(f"wxid→person 映射: {len(wx2name):,}", flush=True)

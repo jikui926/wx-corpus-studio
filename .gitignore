@@ -38,3 +38,7 @@ wxlocal/.detach_*
 *.json.prev
 .venv/
 __pycache__/
+wxlocal/source.local.txt
+wxlocal/tasks.local.json
+wxlocal/first_run.json
+.workbuddy-ai/

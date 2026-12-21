@@ -1,4 +1,6 @@
-# wechat-corpus-toolkit
+# wechat-corpus-toolkit-plus
+
+**[新版双日报入口](SKILL.md)** 支持本地导出叠加、个人待办候选和匿名单群海报。打包用 python scripts/package_corpus.py --out 自选文件名.zip，加 --core 可省去海报。解压后将 wxbase.db 的绝对路径写入技能内 wxlocal/source.local.txt。主题需要完整包、Chrome 或 Edge、中文字体、NumPy 和 Pillow。两种包的 Markdown 都只需 Python 3.10+ 标准库。旧流程仅供内部核查。
 
 **微信语料本地分析工具链** —— 从微信 4.x 本地加密数据库到可复现的社群分析结论。
 
@@ -22,7 +24,6 @@
 - [五个理论支柱](#五个理论支柱)
 - [安装](#安装)
 - [快速开始](#快速开始)
-- [把两半拼成一棵树（重要）](#把两半拼成一棵树重要)
 - [分析批次与工具全景](#分析批次与工具全景)
 - [可以得到的结果](#可以得到的结果)
 - [衍生用法](#衍生用法)
@@ -103,6 +104,23 @@
 
 每条规则背后都有一次实测修正（回合窗口三档校准、圈层图自环事故、"分成比例"误降级事故、吹捧率假象、引用污染、@统计污染两形态……详见两份 SKILL 手册的"典型坑"表）。
 
+## 第一次运行（推荐入口）
+
+克隆或下载后，在项目根目录执行：
+
+```bash
+python start.py
+```
+
+第一次运行会自动完成：创建 `.venv` → 检查并安装缺失依赖（已装跳过）→ 检测浏览器与中文字体（只提示，不自动装）→ 询问两件事：是否用 key 解密微信库、是否创建 `wxlocal/source.local.txt`。完成后不再询问；之后直接 `python start.py` 看状态，或透传命令：
+
+```bash
+python start.py brief group --group <群标识> --date 2026-12-07 --theme 01 --out 输出目录
+python start.py --check   # 只检测环境，不安装、不询问
+```
+
+Windows 上 `python` 不在 PATH 时用 `py -3 start.py`。脚本只用标准库，Python 3.10+ 即可。
+
 ## 安装
 
 | 项 | 要求 |
@@ -177,26 +195,7 @@ export PYTHONUTF8=1
 .venv/Scripts/python.exe wxlocal/analyze/md_report.py wxlocal/reports/<报告>.md
 ```
 
-## 把两半拼成一棵树（重要）
-
-两个 skill **各自只带 `wxlocal/` 的一半**：
-
-| skill | 带的部分 |
-|---|---|
-| `wxlocal/`（本仓库根） | 数据准备链：`export21` / `run_batch21` / `build_db21` / `wxflow` / … |
-| `wxlocal/analyze/` | 分析层 27 个脚本 |
-
-分析脚本把库路径解析为 `<analyze>/../wxbase.db`（绝大多数工具**不接受 `--db`**），也就是要求 `wxbase.db` 与 `analyze/` 处在**同一个 `wxlocal/`** 下——**本仓库的布局已经满足**，clone 后按上面"快速开始"跑即可，无需拼接。
-
-只有当你把两个 skill **拆开**装进 agent skill 目录时，才需要拼树：
-
-```bash
-# 以 data-prep 的 code/ 为根，把分析层并进去：
-cp -r skills/wechat-corpus-pipeline-code/wxlocal/analyze  <data-prep-code>/wxlocal/
-# 之后：<data-prep-code>/wxlocal/{wxbase.db, analyze/}  ← 分析脚本可直接跑
-```
-
-`bootstrap.py --check` / `doctor.py` 会在「库已建好、但 `analyze/` 不在本树」时给出 `layout` 提示。
+分析脚本默认读取同级上层的 wxlocal/wxbase.db。当前仓库已合并，无需再复制目录。
 
 ## 分析批次与工具全景
 
@@ -238,7 +237,7 @@ cp -r skills/wechat-corpus-pipeline-code/wxlocal/analyze  <data-prep-code>/wxloc
 
 ## 扩展：群聊日报 / 周报（`extensions/wx-digest`）
 
-建库之后想按天/按周看「每个群聊了什么」，用 `extensions/wx-digest`：只读 `wxlocal/wxbase.db`（或 chatlog-keeper / 标准消息 JSON），输出多群 Markdown 日报与周报，每条要点带消息来源 ID（`wxbase.db` 优先 `db:sid:<server_id>`，缺失/重复时退回 `db:<rowid>`）。只用标准库，未配置模型时自动输出摘录草稿。
+建库之后想按天/按周看「每个群聊了什么」，用 `extensions/wx-digest`：只读 `wxlocal/wxbase.db`（或 chatlog-keeper / 标准消息 JSON），输出多群 Markdown 日报与周报，每条要点带消息来源 ID（`wxbase.db` 优先 `db:sid:<server_id>`，缺失/重复时退回 `db:<rowid>`）。只用标准库，默认输出摘录草稿。已有模型配置也需显式传 --ai 才会发送消息与昵称。
 
 ```powershell
 python extensions\wx-digest\engine\cli.py today --db wxlocal\wxbase.db            # 今天日报
@@ -293,82 +292,7 @@ git merge upstream/main
 
 **如果你是 AI 智能体（agent），被用户派来使用本仓库**——按下面的顺序读文档、跑命令。不要跳读。
 
-### 第 0 步：确定你的角色
-
-本工具链分两个职责域，对应两份手册：
-
-- 用户要**提取 key / 解密 / 导出 / 建库 / 选群勾选 / 增量更新** → 读 [`skills/SKILL-data-prep.md`](skills/SKILL-data-prep.md)
-- 用户要**群画像 / 人物证据卡 / 关系 / 观点 / 报告** → 读 [`skills/SKILL-corpus-pipeline.md`](skills/SKILL-corpus-pipeline.md)
-
-两份手册的 frontmatter 都带触发词。**先读手册再动手**——手册里有 30 条不变量和典型坑表，每一条都是实测事故的固化，跳过它们你大概率会重踩。
-
-### 第 1 步：环境自检（只读，无副作用）
-
-```bash
-PYTHONUTF8=1 .venv/Scripts/python.exe scripts/common/doctor.py --json   # 环境/依赖/账号/布局
-PYTHONUTF8=1 .venv/Scripts/python.exe wxlocal/bootstrap.py --check      # 六步状态机
-PYTHONUTF8=1 .venv/Scripts/python.exe wxlocal/wxflow.py status          # 管线全景
-```
-
-根据 `status` 的缺口决定走哪条路：缺 key → 数据准备 ①；缺镜像 → ②；缺导出 → ④；缺库 → ⑤；都齐了 → 直接分析。
-
-### 第 2 步：数据准备（走 SKILL-data-prep 手册）
-
-硬约束（违反即事故）：
-
-1. 提 key 会**关闭微信**，随后自动代启动；用户需在窗口期内完成登录。提 key 前先告知用户这一点。
-2. 判成功看 `extractor rc==0` **且** 对 `message_0.db` 实测通过，**不是**看"key 指纹是否变化"。
-3. 导出覆盖写 → `--inc`/`--merge` 前先备份；`select` 无过滤条件必须显式 `--all`（否则拒绝执行）。
-4. 涉及用户账号的操作（提 key、全量导出）**先向用户确认范围**，不要自作主张导全量。
-
-### 第 3 步：分析（走 SKILL-corpus-pipeline 手册）
-
-硬约束：
-
-1. **`G0`（build_graph.py）必须先跑**，否则引用网络/共现/指纹全空。
-2. **代码只做 D1–D4，D5–D7 语义判断由你（LLM）承担**。工具输出是结构数学/候选包/抽样包/证据卡——你的职责是**逐条读原文**后下判断，绝不把工具的结构输出当结论复述。
-3. **绝不"聚类+抽样+截断"代替全量阅读**：候选包出全后逐条读；曾两次因 `head` 截断把确实存在的原话判成"检索不到"。
-4. 人名用花名册全名（精确匹配）；群 slug 用 `wxflow.py rooms` 查到的 `〔〕` 内名称。
-5. 未验真的信息强制标 `[未验]`；报告里的每条断言必须能溯源到消息级。
-6. 工作群语料（含真实同事姓名）**外发前必须脱敏**——输出给用户看可以，输出到任何外部渠道前必须 hash 化。
-
-### 第 4 步：产物与交付
-
-- 报告落 `wxlocal/reports/`（Markdown 留档 + `md_report.py` 渲染同名 HTML，**两份都要有**）；
-- 编号体系：群 `WX-GROUP-XXX` / 人物 `WX-PERSON-XXX` / 跨群 KOL `WX-KOL-XXX` / 语义层 `WX-SEM-XXX`；
-- 工具原始输出（判读素材）落 `wxlocal/reports/_sem_raw/`，不要塞进报告正文。
-
-### 智能体速查
-
-```bash
-# 我该干什么? —— 状态机告诉你
-PYTHONUTF8=1 .venv/Scripts/python.exe wxlocal/wxflow.py status
-# 有哪些群可分析? —— 选题
-PYTHONUTF8=1 .venv/Scripts/python.exe wxlocal/wxflow.py rooms --recent 90
-# 27 个工具全菜单 / 某批次展开
-PYTHONUTF8=1 .venv/Scripts/python.exe wxlocal/wxflow.py menu --batches
-PYTHONUTF8=1 .venv/Scripts/python.exe wxlocal/wxflow.py menu --batch P1
-# 增量: 库落后多少?
-PYTHONUTF8=1 .venv/Scripts/python.exe wxlocal/wxflow.py delta
-```
-
-### 仓库结构与文档地图
-
-```
-wechat-corpus-toolkit/
-├── README.md                     ← 本文件(人类+智能体入口)
-├── skills/
-│   ├── SKILL-data-prep.md        ← 智能体必读: 数据准备手册(六阶段+30不变量+坑表)
-│   ├── SKILL-corpus-pipeline.md  ← 智能体必读: 分析手册(批次+闭环+D1-D7)
-│   └── docs/                     ← 数据结构说明 / wxexport/2.1 规范 / 融合分析
-├── scripts/                      ← 上游层: 提key/解密/诊断/查询(macos|windows|common)
-├── wxlocal/                      ← 扩展层: 导出/建库/状态机/守望(key_daemon)
-│   └── analyze/                  ← 27 个分析脚本
-├── tests/ e2e/                   ← 上游测试(改上游层后应跑)
-└── docs/upstream-README_ZH.md    ← 上游原 README 存档
-```
-
----
+以 [SKILL.md](SKILL.md) 为统一入口。已有 JSON 或分析库时直接读取，普通日报无需检查微信环境。需要完整仓库的专项流程时，按需读 [数据准备手册](skills/SKILL-data-prep.md) 或 [分析手册](skills/SKILL-corpus-pipeline.md)。精简包的能力范围、回归命令与验证记录见 [消融验证](docs/corpus-ablation.md)。
 
 ## 致谢
 

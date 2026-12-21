@@ -41,6 +41,9 @@ def redact_media_keys(text):
 
 def parse_time(value):
     """Parse unix seconds / unix ms / ISO string into Beijing time."""
+    # wxsummary accepts chatlog-keeper epoch seconds encoded as JSON strings.
+    if isinstance(value, str) and re.fullmatch(r'\d{10}(?:\.\d+)?|\d{13}', value.strip()):
+        value = float(value)
     if isinstance(value, (int, float)):
         return datetime.fromtimestamp(value / 1000 if value > 1e11 else value, BEIJING)
     dt = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
@@ -178,13 +181,14 @@ def from_db(path, group, start_day, end_day=None, include_direct=False):
 
         start_dt = datetime.combine(start, datetime.min.time(), BEIJING)
         end_dt = datetime.combine(end + timedelta(days=1), datetime.min.time(), BEIJING)
+        scope = '' if include_direct else ' AND ' + GROUP_FILTER
         if 'ts' in cols:
             rows = conn.execute(
-                "select * from wx_messages where chat_raw=? and ts>=? and ts<? order by ts, id",
+                "select * from wx_messages where chat_raw=? and ts>=? and ts<?" + scope + " order by ts, id",
                 (slug, int(start_dt.timestamp()), int(end_dt.timestamp()))).fetchall()
         else:
             rows = conn.execute(
-                "select * from wx_messages where chat_raw=? and ts_iso>=? and ts_iso<?",
+                "select * from wx_messages where chat_raw=? and ts_iso>=? and ts_iso<?" + scope,
                 (slug, (start - timedelta(days=1)).isoformat(), (end + timedelta(days=2)).isoformat())).fetchall()
 
         ctype = None
@@ -212,7 +216,7 @@ def from_db(path, group, start_day, end_day=None, include_direct=False):
 
         messages.sort(key=lambda m: (m['ts'], _id_num(m['id'])))
         bounds = conn.execute(
-            "select min(ts_iso) as a, max(ts_iso) as b from wx_messages where chat_raw=?", (slug,)).fetchone()
+            "select min(ts_iso) as a, max(ts_iso) as b from wx_messages where chat_raw=?" + scope, (slug,)).fetchone()
         label = start.isoformat() if start == end else '%s ~ %s' % (start.isoformat(), end.isoformat())
         return dict(
             schema_version=1, source='wxbase.db', group=slug, group_label=labels.get(slug, slug),
@@ -249,15 +253,18 @@ def is_chatlog_json(path):
 
 def _load_json_rows(path):
     obj = json.loads(Path(path).read_text(encoding='utf-8'))
-    rows = obj['messages'] if isinstance(obj, dict) else obj
-    if not isinstance(rows, list):
+    rows = obj.get('messages') if isinstance(obj, dict) else obj
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         raise ValueError('消息 JSON 必须为列表或 {"messages": [...]}')
     return rows
 
 
 def json_groups(path, include_direct=False):
     """List conversations available in a chatlog-keeper or standard messages JSON."""
-    rows = _load_json_rows(path)
+    return _json_groups(_load_json_rows(path), include_direct)
+
+
+def _json_groups(rows, include_direct):
     if _is_chatlog_records(rows):
         agg = {}
         for rec in rows:
@@ -297,34 +304,51 @@ def json_groups(path, include_direct=False):
 
 def from_json(path, group, start_day, end_day=None, include_direct=False):
     """Read one conversation between two Beijing dates from chatlog-keeper or standard JSON."""
-    start = parse_day(start_day)
-    end = parse_day(end_day or start_day)
+    rows = _load_json_rows(path)
+    groups = _json_groups(rows, include_direct)
+    def resolve(items):
+        return _resolve_group([g['group'] for g in items], {g['group']: g['label'] for g in items}, group)
+    try:
+        slug = resolve(groups)
+    except ValueError:
+        if include_direct:
+            raise
+        resolve(_json_groups(rows, True))
+        raise ValueError('该会话是私聊，需要加 --include-direct 才会包含')
+    item = next(g for g in groups if g['group'] == slug)
+    return _json_evidence(item, enumerate(rows), _is_chatlog_records(rows),
+                          parse_day(start_day), parse_day(end_day or start_day), include_direct)
+
+
+def json_batch(path, start, end, include_direct, select):
+    """Read once, retaining original file offsets for chatlog-keeper citations."""
+    rows = _load_json_rows(path)
+    groups = _json_groups(rows, include_direct)
+    items = {g['group']: g for g in groups}
+    buckets = {slug: [] for slug in select(groups)}
+    keeper = _is_chatlog_records(rows)
+    for idx, row in enumerate(rows):
+        slug = (row.get('conversation_id') or row.get('chat_room')) if keeper else row['group']
+        if slug in buckets:
+            buckets[slug].append((idx, row))
+    results = []
+    for slug, bucket in buckets.items():
+        ev = _json_evidence(items[slug], bucket, keeper, start, end, include_direct)
+        if ev['messages']:
+            results.append(ev)
+    return results
+
+
+def _json_evidence(item, indexed, keeper, start, end, include_direct):
     if end < start:
         raise ValueError('结束日期不能早于开始日期')
     start_dt = datetime.combine(start, datetime.min.time(), BEIJING)
     end_dt = datetime.combine(end + timedelta(days=1), datetime.min.time(), BEIJING)
-    rows = _load_json_rows(path)
     label = start.isoformat() if start == end else '%s ~ %s' % (start.isoformat(), end.isoformat())
-
-    if _is_chatlog_records(rows):
-        groups = json_groups(path, include_direct=include_direct)
-        names = [g['group'] for g in groups]
-        labels = {g['group']: g['label'] for g in groups}
-        try:
-            slug = _resolve_group(names, labels, group)
-        except ValueError:
-            if not include_direct:
-                all_groups = json_groups(path, include_direct=True)
-                try:
-                    _resolve_group([g['group'] for g in all_groups],
-                                   {g['group']: g['label'] for g in all_groups}, group)
-                except ValueError:
-                    raise
-                raise ValueError('该会话是私聊，需要加 --include-direct 才会包含')
-            raise
-        ctype = next(g['chat_type'] for g in groups if g['group'] == slug)
+    slug, ctype, display = item['group'], item['chat_type'], item['label']
+    if keeper:
         messages = []
-        for idx, rec in enumerate(rows):
+        for idx, rec in indexed:
             key = rec.get('conversation_id') or rec.get('chat_room') or ''
             if key != slug:
                 continue
@@ -337,24 +361,19 @@ def from_json(path, group, start_day, end_day=None, include_direct=False):
             sender = rec.get('sender') or '未知'
             wxid = rec.get('sender_wxid') or sender
             messages.append(dict(
-                id='ck:%d' % idx, group=slug, group_label=labels.get(slug, slug),
+                id='ck:%d' % idx, group=slug, group_label=display,
                 sender=sender, sender_id=hashlib.sha256(str(wxid).encode()).hexdigest()[:16],
                 known_sender=bool(rec.get('sender')), ts=int(dt.timestamp()),
                 time=dt.isoformat(), text=redact_media_keys(rec.get('content', ''))))
         messages.sort(key=lambda m: (m['ts'], _id_num(m['id'])))
         return dict(
-            schema_version=1, source='chatlog-keeper', group=slug, group_label=labels.get(slug, slug),
+            schema_version=1, source='chatlog-keeper', group=slug, group_label=display,
             chat_type=ctype, date=label, start=start.isoformat(), end=end.isoformat(),
             timezone='Asia/Shanghai', messages=_strip_ts(messages),
             coverage='导出 JSON 内的可用消息，非微信实时同步保证', available_range=None)
 
-    groups = json_groups(path, include_direct=include_direct)
-    names = [g['group'] for g in groups]
-    labels = {g['group']: g['label'] for g in groups}
-    slug = _resolve_group(names, labels, group)
-    ctype = next(g['chat_type'] for g in groups if g['group'] == slug)
     messages = []
-    for m in rows:
+    for _, m in indexed:
         if m['group'] != slug:
             continue
         if m.get('chat_type') == 'private' and not include_direct:
@@ -365,13 +384,13 @@ def from_json(path, group, start_day, end_day=None, include_direct=False):
         sender = str(m.get('sender') or '未知')
         sender_id = str(m.get('sender_id') or sender)
         messages.append(dict(
-            id='js:%s' % m['id'], group=slug, group_label=m.get('group_label') or labels.get(slug, slug),
+            id='js:%s' % m['id'], group=slug, group_label=m.get('group_label') or display,
             sender=sender, sender_id=hashlib.sha256(sender_id.encode()).hexdigest()[:16],
             known_sender=bool(m.get('sender')), ts=int(dt.timestamp()),
             time=dt.isoformat(), text=redact_media_keys(m.get('text', ''))))
     messages.sort(key=lambda m: (m['ts'], _id_num(m['id'])))
     return dict(
-        schema_version=1, source='messages.json', group=slug, group_label=labels.get(slug, slug),
+        schema_version=1, source='messages.json', group=slug, group_label=display,
         chat_type=ctype, date=label, start=start.isoformat(), end=end.isoformat(),
         timezone='Asia/Shanghai', messages=_strip_ts(messages),
         coverage='消息 JSON 内的可用消息，非微信实时同步保证', available_range=None)

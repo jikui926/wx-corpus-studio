@@ -32,6 +32,8 @@ def _browser_candidates():
         p = shutil.which(name)
         if p:
             out.append(p)
+    if os.name == "nt" and os.environ.get("LOCALAPPDATA"):
+        out.append(str(Path(os.environ["LOCALAPPDATA"]) / "Google/Chrome/Application/chrome.exe"))
     out += [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -152,7 +154,7 @@ def probe_height(html_path, width=677, height=24000):
             else s + _HEIGHT_JS
     import tempfile
 
-    tmp = os.path.join(tempfile.gettempdir(),
+    tmp = os.path.join(WORK,
                        "_wb_height_%d.html" % os.getpid())
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(s)
@@ -200,7 +202,7 @@ def measure_selectors(html_path, selectors, width=1080, height=6000):
     s = s.replace("</body>", js + "</body>") if "</body>" in s else s + js
     # 固定临时文件、反复覆盖，不逐次删除：
     # 边界测试一轮要测上千次，逐次 remove 会触发系统的批量删除保护。
-    tmp = os.path.join(tempfile.gettempdir(),
+    tmp = os.path.join(WORK,
                        "_wb_measure_%d.html" % os.getpid())
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(s)

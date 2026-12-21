@@ -42,6 +42,9 @@ def render_markdown(report, evidence_by_group, max_raw=20, max_cited=12):
         index = {m['id']: m for m in ev.get('messages', [])}
         lines.append('## %s（%d 条消息）' % (g['label'], g['count']))
         lines.append('')
+        usable = sum(bool(str(m.get('text') or '').strip()) for m in ev.get('messages', []))
+        lines.append('可读正文 %d 条，其余 %d 条未计入文本分析。' % (usable, g['count'] - usable))
+        lines.append('')
         lines.append(g.get('summary') or '')
         lines.append('')
         for p in g.get('points', []):

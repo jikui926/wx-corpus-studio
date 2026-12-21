@@ -71,9 +71,9 @@ def percentile(xs, p):
 def resolve_room(db, q):
     """名字 / wxid / slug → chat_raw(私聊)"""
     q = q.strip()
-    cands = []
-    if q.startswith("dm_"):
-        cands.append(q)
+    if not q:
+        return None
+    cands = [q]
     if q.startswith("wx_dm_"):
         cands.append(q[3:])
     if not q.startswith("dm_"):
@@ -83,12 +83,14 @@ def resolve_room(db, q):
                        "AND chat_raw=? LIMIT 1", (c,)).fetchone()
         if r:
             return r[0]
-    for cond, val in (("name=?", q), ("wxid=?", q), ("name LIKE ?", q + "%"),
-                      ("name LIKE ?", "%" + q + "%")):
-        r = db.execute(f"SELECT room FROM wx_membership WHERE chat_type='private' "
-                       f"AND {cond} ORDER BY LENGTH(name) LIMIT 1", (val,)).fetchone()
-        if r:
-            return r[0]
+    for cond, val in (("wxid=?", q), ("name=?", q), ("instr(name, ?)=1", q),
+                      ("instr(name, ?)>0", q)):
+        matches = db.execute(f"SELECT DISTINCT room FROM wx_membership WHERE chat_type='private' "
+                             f"AND {cond} LIMIT 2", (val,)).fetchall()
+        if len(matches) > 1:
+            raise SystemExit("私聊匹配多个会话，请指定完整会话标识")
+        if matches:
+            return matches[0][0]
     return None
 
 
@@ -99,7 +101,7 @@ def counterpart(db, room):
     if r and (r[0] or r[1]):
         return (r[0] or r[1]), r[2]
     r2 = db.execute("SELECT sender_full, sender_wxid FROM wx_messages "
-                    "WHERE chat_raw=? AND is_me=0 AND sender_full!='' LIMIT 1", (room,)).fetchone()
+                    "WHERE chat_raw=? AND chat_type='private' AND is_me=0 AND sender_full!='' LIMIT 1", (room,)).fetchone()
     if r2:
         return r2[0], r2[1]
     return room[3:] if room.startswith("dm_") else room, ""
